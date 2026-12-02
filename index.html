@@ -548,7 +548,7 @@ const readyKeys = s => allQuests(questList(s)).filter(q => q.ready).map(q => q.k
 const liveStreak = me => me.lastSessionDay && dayDiff(me.lastSessionDay, dayKey()) <= 1 ? me.streak : 0;
 function board(s, metric = 'week', ids = null){
   const season = metric === 'season';
-  const all = [{id:'me', name:s.me.name, photo:s.me.photo, xp:season ? s.me.seasonXP : s.me.weekXP, sessions:s.me.sessions, streak:liveStreak(s.me), delta:s.me.rankDelta, isMe:true, level:lvlOf(s.me.total)},
+  const all = [{id:'me', name:s.me.name, photo:s.me.photo, xp:season ? (s.me.secureTotal||0) : (s.me.secureWeek||0), sessions:s.me.sessions, streak:liveStreak(s.me), delta:s.me.rankDelta, isMe:true, level:lvlOf(s.me.total)},
     ...s.friends.filter(f => f.status === 'friend').map(f => ({id:f.id, name:f.name, photo:null, xp:season ? f.season : f.week, sessions:f.sessions, streak:f.streak, delta:f.delta, isMe:false, level:lvlOf(f.total)}))];
   const list = ids ? all.filter(r => r.isMe || ids.includes(r.id)) : all;
   return list.sort((a,b) => b.xp - a.xp).map((r,i) => ({...r, rank:i + 1}));
@@ -610,13 +610,13 @@ function bumpPR(st, key, val, label, broke){
   if(val > st.me.pr[key].v){ broke.push(label); return {...st, me:{...st.me, pr:{...st.me.pr, [key]:{v:val, ts:Date.now()}}}}; }
   return st;
 }
-function finishSession(s){
+function finishSession(s, serverXP){
   const x = s.session, now = Date.now(), today = dayKey();
   const stay = x.members.filter(m => m.dropAt == null).map(m => m.id);
   const rankBefore = rankOf(s);
   const gap = s.me.lastSessionDay ? dayDiff(s.me.lastSessionDay, today) : 99;
   const streak = gap === 0 ? s.me.streak : gap === 1 ? s.me.streak + 1 : 1;
-  const sc = score(x.mins, stay.length, streak);
+  const sc = {total:serverXP,lines:[{label:"Server-calculated session XP",pts:serverXP}]};
   const fx = Math.round(sc.total * POINTS.friendShare);
   const week = [...s.me.week]; week[6] += x.mins;
   const hang = {...s.wk.hangouts};
@@ -1152,11 +1152,11 @@ function Ranks(){
   const league = crewLeague(state, metric);
   const pick = r => r.isMe ? go('profile') : openFriend(r.id);
   const lw = state.lastWeek;
-  const tog = html`<div className="tog" role="tablist"><button role="tab" aria-selected=${metric === 'week'} onClick=${() => setMetric('week')}>Week</button><button role="tab" aria-selected=${metric === 'season'} onClick=${() => setMetric('season')}>Season</button></div>`;
+  const tog = html`<div className="tog" role="tablist"><button role="tab" aria-selected=${metric === 'week'} onClick=${() => setMetric('week')}>Week</button><button role="tab" aria-selected=${metric === 'season'} onClick=${() => setMetric('season')}>All time</button></div>`;
   return html`<div className="screen">
-    <${Head} eyebrow=${metric === 'week' ? 'Resets in ' + untilWeek() : seasonName() + ' · ' + seasonDaysLeft() + ' days left'} title="Ranks" right=${tog}/>
+    <${Head} eyebrow=${metric === 'week' ? 'Resets in ' + untilWeek() : 'All-time session XP'} title="Ranks" right=${tog}/>
     <${Seg} items=${[{k:'friends',label:'Friends'},{k:'crews',label:'Crew league'}]} value=${who} onChange=${setWho}/>
-    ${metric === 'season' && html`<${SeasonCard}/>`}
+    ${metric === 'season' && html`<p className="muted">All-time secure session XP</p>`}
     ${metric === 'week' && lw && who === 'friends' && html`<div className="card"><p className="eyebrow">Last week</p><p style=${{marginTop:6}}>${lw.winner === 'You' ? 'You won the week with ' + num(lw.winnerXP) + ' XP.' : lw.winner + ' won with ' + num(lw.winnerXP) + ' XP. You finished #' + lw.myRank + ' of ' + lw.size + '.'}</p></div>`}
     ${who === 'friends' ? html`<div className="sec">
         ${state.groups.length > 0 && html`<div className="scroll-x"><button className="chip" aria-pressed=${scope === 'all'} onClick=${() => setScope('all')}>All friends</button>${state.groups.map(g => html`<button key=${g.id} className="chip" aria-pressed=${scope === g.id} onClick=${() => setScope(g.id)}>${g.name}</button>`)}</div>`}
@@ -1508,25 +1508,27 @@ function App(){
   /* sessions */
   const createLobby = (mins, ids) => { if(ids.length){toast('Group sessions are not connected yet');return;}  const t = Date.now(); commit(s => ({...s, session:{phase:'lobby', code:genCode(), mins, host:'me', createdAt:t, invited:ids.map((id,i) => ({id, joinAt:t + 1300 * (i + 1) + Math.floor(Math.random() * 700)}))}})); setNow(t); };
   const joinLobby = code => toast('Group sessions are not connected yet');
-  const startSession = () => { const t = Date.now(); outRef.current = 0;
-    commit(s => { const x = s.session; if(!x || x.phase !== 'lobby') return s;
-      const members = x.invited.filter(i => i.joinAt <= t).map(i => ({id:i.id, dropAt:Math.random() < .25 ? Math.round(x.mins * 60 * (.25 + Math.random() * .55)) : null}));
-      return {...s, session:{...x, phase:'active', startRealTs:t, speed:1, members:[], cloudId:crypto.randomUUID()}}; }); };
-  const cancelSession = () => commit(s => ({...s, session:null}));
-  const endEarly = () => { commit(s => { const x = s.session; if(!x) return s; const m = Math.floor(elapsedOf(x, Date.now()) / 60);
-    return {...s, session:null, history:[{id:uid(), title:'Ended early', mins:m, pts:0, ts:Date.now()}, ...s.history]}; }); toast('Session ended. No XP this time.'); };
   const saving = useRef(false);
-  const finish = async () => {
-    const old=stRef.current, x=old.session; if(saving.current || !old.onboarded || !x || x.phase!=='active' || elapsedOf(x,Date.now())<x.mins*60)return;
+  const startSession = async () => {
+    const old=stRef.current,x=old.session;if(saving.current||!x||x.phase!=='lobby')return;
     saving.current=true;
-    try {
-      const preview=finishSession(old); const r=await window.irlSupabase.from('irl_completed_sessions').upsert({id:x.cloudId,user_id:old.accountId,minutes:x.mins,xp:preview.session.result.total,completed_at:new Date().toISOString()},{onConflict:'id',ignoreDuplicates:true}); if(r.error)throw r.error;
-      if(stRef.current.accountId!==old.accountId || stRef.current.session!==x && stRef.current.session?.cloudId!==x.cloudId)return;
-
-    let before = [];
-    const next = commit(s => { if(!s.session || s.session.phase !== 'active') return s; before = readyKeys(s); return finishSession(s); });
-    if(next.session && next.session.phase === 'done'){ const fresh = readyKeys(next).filter(k => !before.includes(k)); if(fresh.length && next.settings.notif.quests) toast(fresh.length + (fresh.length === 1 ? ' quest' : ' quests') + ' ready to claim'); }
-    await syncSessions(old.accountId);
+    try{const r=await window.irlSupabase.rpc('irl_start_secure',{p_minutes:x.mins});if(r.error)throw r.error;
+      const v=r.data; if(stRef.current.accountId!==old.accountId)return;
+      commit(s=>({...s,session:{...x,phase:'active',startRealTs:Date.parse(v.started_at),speed:1,members:[],cloudId:v.id,mins:v.target_minutes}}));setNow(Date.now());
+    }catch(e){toast(e.message);}finally{saving.current=false;}
+  };
+  const cancelSession = () => {if(!saving.current)commit(s=>({...s,session:null}));};
+  const endEarly = async () => {
+    const old=stRef.current,x=old.session;if(saving.current||!x)return;saving.current=true;
+    try{const r=await window.irlSupabase.rpc('irl_finish_secure',{p_id:x.cloudId,p_cancel:true});if(r.error)throw r.error;if(stRef.current.accountId===old.accountId)commit(s=>({...s,session:null}));toast('Session ended. No XP this time.');}catch(e){toast(e.message);}finally{saving.current=false;}
+  };
+  const finish = async () => {
+    const old=stRef.current,x=old.session;if(saving.current||!old.onboarded||!x||x.phase!=='active'||elapsedOf(x,Date.now())<x.mins*60)return;
+    saving.current=true;
+    try{const r=await window.irlSupabase.rpc('irl_finish_secure',{p_id:x.cloudId,p_cancel:false});if(r.error)throw r.error;
+      if(stRef.current.accountId!==old.accountId||stRef.current.session?.cloudId!==x.cloudId)return;
+      const v=r.data; if(!v.completed){commit(s=>({...s,session:null}));return;}
+      commit(s=>finishSession(s,v.xp));await syncSessions(old.accountId);await refreshFriends();
     }catch(e){toast('Session sync failed: '+e.message);}finally{saving.current=false;}
   };
   const shareSession = () => commit(s => { const r = s.session && s.session.result; if(!r || r.shared) return s;
@@ -1572,12 +1574,12 @@ function App(){
   }, [state.feed]);
 
   const syncSessions = async id => {
-    const r=await window.irlSupabase.from('irl_completed_sessions').select('id,minutes,xp,completed_at').eq('user_id',id).order('completed_at',{ascending:false}); if(r.error)throw r.error;
+    const r=await window.irlSupabase.from('irl_secure_sessions').select('id,target_minutes,xp,ended_at').eq('user_id',id).eq('completed',true).order('ended_at',{ascending:false}); if(r.error)throw r.error;
     if(stRef.current.accountId!==id || !stRef.current.onboarded)return;
-    const rows=r.data, today=dayKey(), wid=weekId(), sid=seasonId(), sum=(a,k)=>a.reduce((n,x)=>n+x[k],0), day=x=>dayKey(new Date(x.completed_at));
+    const rows=r.data.map(x=>({...x,minutes:x.target_minutes,completed_at:x.ended_at})), today=dayKey(), wid=weekId(), sid=seasonId(), sum=(a,k)=>a.reduce((n,x)=>n+x[k],0), day=x=>dayKey(new Date(x.completed_at));
     const days=[...new Set(rows.map(day))].sort().reverse(); let streak=days.length?1:0; while(streak<days.length && dayDiff(days[streak],days[streak-1])===1)streak++;
     const w=rows.filter(x=>weekId(new Date(x.completed_at))===wid), d=rows.filter(x=>day(x)===today), m=rows.filter(x=>seasonId(new Date(x.completed_at))===sid);
-    commit(s=>({...s,me:{...s.me,total:sum(rows,'xp'),weekXP:sum(w,'xp'),seasonXP:sum(m,'xp'),sessions:rows.length,streak,lastSessionDay:days[0]||null,week:Array.from({length:7},(_,i)=>{const t=new Date();t.setDate(t.getDate()-6+i);return sum(rows.filter(x=>day(x)===dayKey(t)),'minutes');})},today:{...s.today,day:today,sessions:d.length,mins:sum(d,'minutes'),solo:d.length},wk:{...s.wk,id:wid,sessions:w.length,mins:sum(w,'minutes'),solo:w.filter(x=>x.minutes>=25).length,longest:Math.max(0,...w.map(x=>x.minutes))},history:rows.map(x=>({id:x.id,title:'Solo session',mins:x.minutes,pts:x.xp,ts:Date.parse(x.completed_at)}))}));
+    commit(s=>({...s,me:{...s.me,secureTotal:sum(rows,'xp'),secureWeek:sum(w,'xp'),total:sum(rows,'xp'),weekXP:sum(w,'xp'),seasonXP:sum(m,'xp'),sessions:rows.length,streak,lastSessionDay:days[0]||null,week:Array.from({length:7},(_,i)=>{const t=new Date();t.setDate(t.getDate()-6+i);return sum(rows.filter(x=>day(x)===dayKey(t)),'minutes');})},today:{...s.today,day:today,sessions:d.length,mins:sum(d,'minutes'),solo:d.length},wk:{...s.wk,id:wid,sessions:w.length,mins:sum(w,'minutes'),solo:w.filter(x=>x.minutes>=25).length,longest:Math.max(0,...w.map(x=>x.minutes))},history:rows.map(x=>({id:x.id,title:'Solo session',mins:x.minutes,pts:x.xp,ts:Date.parse(x.completed_at)}))}));
   };
   useEffect(()=>{if(state.onboarded && state.accountId)syncSessions(state.accountId).catch(e=>toast('Could not load sessions: '+e.message));},[state.onboarded,state.accountId]);
   /* friends, nav */
@@ -1586,11 +1588,12 @@ function App(){
     if(!id || !stRef.current.onboarded) return;
     const {data:rows,error}=await c.from('irl_friend_requests').select('sender,recipient,status').or(`sender.eq.${id},recipient.eq.${id}`);
     if(error) throw error;
+    const lb=await c.rpc('irl_secure_ranks');if(lb.error)throw lb.error;const stats=new Map(lb.data.map(v=>[v.user_id,v]));
     const ids=rows.map(r=>r.sender===id?r.recipient:r.sender);
     let profiles=[];
     if(ids.length){const r=await c.from('profiles').select('id,username,display_name').in('id',ids);if(r.error) throw r.error;profiles=r.data;}
     if(stRef.current.accountId!==id || !stRef.current.onboarded) return;
-    commit(s=>({...s,friends:rows.flatMap(r=>{const p=profiles.find(p=>p.id===(r.sender===id?r.recipient:r.sender));return p?[{id:p.id,name:p.display_name,handle:p.username,week:0,season:0,total:0,wmin:0,sessions:0,streak:0,delta:0,lastTs:0,sender:r.sender,recipient:r.recipient,status:r.status==='accepted'?'friend':r.sender===id?'pending':'incoming'}]:[];})}));
+    commit(s=>({...s,friends:rows.flatMap(r=>{const p=profiles.find(p=>p.id===(r.sender===id?r.recipient:r.sender));return p?[{id:p.id,name:p.display_name,handle:p.username,week:Number(stats.get(p.id)?.week_xp||0),season:Number(stats.get(p.id)?.total_xp||0),total:Number(stats.get(p.id)?.total_xp||0),wmin:Number(stats.get(p.id)?.week_minutes||0),sessions:Number(stats.get(p.id)?.session_count||0),streak:0,delta:0,lastTs:0,sender:r.sender,recipient:r.recipient,status:r.status==='accepted'?'friend':r.sender===id?'pending':'incoming'}]:[];})}));
   };
   useEffect(()=>{if(!state.onboarded || !state.accountId)return;const run=()=>refreshFriends().catch(e=>console.error('Friends sync',e));run();const t=setInterval(run,10000);return()=>clearInterval(t);},[state.onboarded,state.accountId]);
   const addFriend = async h => {
@@ -1611,6 +1614,9 @@ function App(){
     let {data:p,error}=await c.from('profiles').select('id,username,display_name').eq('id',user.id).maybeSingle(); if(error) throw error;
     if(!p){const m=user.user_metadata||{}; if(!m.username || !m.display_name) throw Error('Account profile is missing.'); const r=await c.from('profiles').insert({id:user.id,username:m.username,display_name:m.display_name}).select().single(); if(r.error) throw r.error; p=r.data;}
     commit(s=>({... (s.accountId===user.id?s:fresh()),accountId:user.id,onboarded:true,me:{...(s.accountId===user.id?s.me:fresh().me),name:p.display_name,handle:p.username}})); setNav({tab:'home',crew:null});
+    const active=await c.from('irl_secure_sessions').select('id,started_at,target_minutes').eq('user_id',user.id).is('ended_at',null).maybeSingle();
+    if(active.error){toast(active.error.message);return;}
+    if(stRef.current.accountId===user.id)commit(s=>({...s,session:active.data?{phase:'active',cloudId:active.data.id,mins:active.data.target_minutes,startRealTs:Date.parse(active.data.started_at),speed:1,members:[],invited:[]}:null}));
   };
   useEffect(()=>{const c=window.irlSupabase;if(!c){commit(s=>({...s,onboarded:false}));return;} c.auth.getSession().then(({data})=>{if(data.session) finishIntro(data.session.user).catch(e=>{commit(s=>({...s,onboarded:false}));toast(e.message);});else commit(s=>({...s,onboarded:false}));});},[]);
 
