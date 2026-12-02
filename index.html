@@ -1174,15 +1174,15 @@ function Ranks(){
    13. Crews and friends
    ============================================================ */
 function Crews(){
-  const {state, openCrew, setSheet, addFriend, openFriend, inviteFriend, toast} = useApp();
+  const {state, openCrew, setSheet, addFriend, respondFriend, openFriend, inviteFriend, toast} = useApp();
   const [mode, setMode] = useState('crews'), [handle, setHandle] = useState('');
   const league = crewLeague(state, 'week');
-  const known = new Set(state.friends.map(f => f.id)), suggestions = SUGGESTED.filter(p => !known.has(p.id));
-  const submit = () => {
+  const suggestions = [];
+  const submit = async () => {
     const h = handle.trim().replace(/^@/, '').toLowerCase().replace(/[^a-z0-9_.]/g, '');
     if(!h) return;
     if(state.friends.some(f => f.handle === h)) { toast('Already friends with @' + h); return; }
-    addFriend(SUGGESTED.find(x => x.handle === h) || {id:'u' + h, name:h.charAt(0).toUpperCase() + h.slice(1), handle:h}); setHandle('');
+    if(await addFriend(h)) setHandle('');
   };
   return html`<div className="screen">
     <${Head} eyebrow="Social" title="Crews"/>
@@ -1199,8 +1199,8 @@ function Crews(){
           <div className="composer"><input id="add-handle" className="field" placeholder="@username" autoCapitalize="none" autoComplete="off" value=${handle} onChange=${e => setHandle(e.target.value)} onKeyDown=${e => e.key === 'Enter' && submit()}/><button className="btn-sm solid" style=${{height:52, borderRadius:16, padding:'0 20px'}} onClick=${submit}>Add</button></div></div>
         ${suggestions.length > 0 && html`<${Section} title="People you may know"><div className="card tight">${suggestions.map(p => html`<div key=${p.id} className="row"><${Avatar} name=${p.name}/><div className="grow"><b>${p.name}</b><p className="muted" style=${{fontSize:12.5}}>@${p.handle}</p></div><button className="btn-sm" onClick=${() => addFriend(p)}>Add</button></div>`)}</div><//>`}
         <${Section} title=${'Friends (' + state.friends.filter(f => f.status === 'friend').length + ')'}><div className="card tight">${state.friends.map(f => html`<div key=${f.id} className="row">
-          <button className="between grow" style=${{justifyContent:'flex-start'}} onClick=${() => f.status === 'friend' && openFriend(f.id)}><${Avatar} name=${f.name}/><div className="grow"><b className="ellip" style=${{display:'block'}}>${f.name}</b><p className="muted ellip" style=${{fontSize:12.5}}>${f.status === 'pending' ? 'Invite sent' : 'Level ' + lvlOf(f.total) + ' · active ' + ago(f.lastTs).toLowerCase()}</p></div></button>
-          ${f.status === 'pending' ? html`<span className="pill plain">Pending</span>` : html`<button className="btn-sm" onClick=${() => inviteFriend(f.id)}>Invite</button>`}</div>`)}</div><//>
+          <button className="between grow" style=${{justifyContent:'flex-start'}} onClick=${() => f.status === 'friend' && openFriend(f.id)}><${Avatar} name=${f.name}/><div className="grow"><b className="ellip" style=${{display:'block'}}>${f.name}</b><p className="muted ellip" style=${{fontSize:12.5}}>${f.status === 'incoming' ? 'Friend request received' : f.status === 'pending' ? 'Request sent' : 'Level ' + lvlOf(f.total) + ' · active ' + ago(f.lastTs).toLowerCase()}</p></div></button>
+          ${f.status === 'incoming' ? html`<button className="btn-sm solid" onClick=${() => respondFriend(f,true)}>Accept</button><button className="btn-sm" onClick=${() => respondFriend(f,false)}>Decline</button>` : f.status === 'pending' ? html`<span className="pill plain">Pending</span>` : html`<button className="btn-sm" onClick=${() => inviteFriend(f.id)}>Invite</button>`}</div>`)}</div><//>
       </div>`}
   </div>`;
 }
@@ -1267,11 +1267,11 @@ function CrewSheet({id}){
 }
 
 function FriendSheet({id}){
-  const {state, commit, setSheet, inviteFriend, toast} = useApp();
+  const {state, commit, setSheet, inviteFriend, removeFriend, toast} = useApp();
   const f = state.friends.find(x => x.id === id), [confirm, setConfirm] = useState(false);
   if(!f) return null;
   const l = lvlOf(f.total), crews = state.groups.filter(g => g.members.includes(id)), rk = board(state, 'week').find(r => r.id === id);
-  const remove = () => { commit(s => ({...s, friends:s.friends.filter(x => x.id !== id), groups:s.groups.map(g => ({...g, members:g.members.filter(m => m !== id)}))})); setSheet(null); toast(first(f.name) + ' removed'); };
+  const remove = () => removeFriend(f);
   return html`<${Sheet} onClose=${() => setSheet(null)}>
     <div className="stack" style=${{alignItems:'center', gap:6, marginBottom:18}}><${Avatar} name=${f.name} size=${76}/><h2 style=${{marginTop:6, fontSize:30}}>${f.name}</h2>
       <p className="muted">@${f.handle} · Level ${l} ${titleOf(l)}</p>${crews.length > 0 && html`<div className="chips" style=${{justifyContent:'center'}}>${crews.map(g => html`<span key=${g.id} className="tag">${g.name}</span>`)}</div>`}</div>
@@ -1564,11 +1564,28 @@ function App(){
   }, [state.feed]);
 
   /* friends, nav */
-  const addFriend = p => {
-    commit(s => ({...s, friends:[...s.friends, {id:p.id, name:p.name, handle:p.handle, week:60 + Math.floor(Math.random() * 200), season:200 + Math.floor(Math.random() * 500), total:300 + Math.floor(Math.random() * 900), wmin:50 + Math.floor(Math.random() * 100), sessions:5 + Math.floor(Math.random() * 20), streak:Math.floor(Math.random() * 5), delta:0, lastTs:Date.now() - 90 * MIN, status:'pending'}]}));
-    toast('Invite sent to ' + first(p.name));
-    setTimeout(() => commit(s => ({...s, friends:s.friends.map(f => f.id === p.id ? {...f, status:'friend'} : f)})), 1600);
+  const refreshFriends = async () => {
+    const c=window.irlSupabase, id=stRef.current.accountId;
+    if(!id || !stRef.current.onboarded) return;
+    const {data:rows,error}=await c.from('irl_friend_requests').select('sender,recipient,status').or(`sender.eq.${id},recipient.eq.${id}`);
+    if(error) throw error;
+    const ids=rows.map(r=>r.sender===id?r.recipient:r.sender);
+    let profiles=[];
+    if(ids.length){const r=await c.from('profiles').select('id,username,display_name').in('id',ids);if(r.error) throw r.error;profiles=r.data;}
+    if(stRef.current.accountId!==id || !stRef.current.onboarded) return;
+    commit(s=>({...s,friends:rows.flatMap(r=>{const p=profiles.find(p=>p.id===(r.sender===id?r.recipient:r.sender));return p?[{id:p.id,name:p.display_name,handle:p.username,week:0,season:0,total:0,wmin:0,sessions:0,streak:0,delta:0,lastTs:0,sender:r.sender,recipient:r.recipient,status:r.status==='accepted'?'friend':r.sender===id?'pending':'incoming'}]:[];})}));
   };
+  useEffect(()=>{if(!state.onboarded || !state.accountId)return;const run=()=>refreshFriends().catch(e=>console.error('Friends sync',e));run();const t=setInterval(run,10000);return()=>clearInterval(t);},[state.onboarded,state.accountId]);
+  const addFriend = async h => {
+    try {const c=window.irlSupabase,id=stRef.current.accountId;
+      const {data:p,error}=await c.from('profiles').select('id,username').eq('username',h).maybeSingle();if(error)throw error;
+      if(!p)throw Error('No account found with that username');if(p.id===id)throw Error('You cannot add yourself');
+      const r=await c.from('irl_friend_requests').insert({sender:id,recipient:p.id});if(r.error)throw r.error;
+      await refreshFriends();toast('Friend request sent');return true;
+    }catch(e){toast(e.code==='23505'?'A request already exists':e.message);return false;}
+  };
+  const respondFriend=async(f,accept)=>{try{const c=window.irlSupabase;const q=c.from('irl_friend_requests');const r=await (accept?q.update({status:'accepted'}):q.delete()).eq('sender',f.sender).eq('recipient',f.recipient);if(r.error)throw r.error;await refreshFriends();toast(accept?'Friend request accepted':'Request declined');}catch(e){toast(e.message);}};
+  const removeFriend=async f=>{try{const r=await window.irlSupabase.from('irl_friend_requests').delete().eq('sender',f.sender).eq('recipient',f.recipient);if(r.error)throw r.error;await refreshFriends();setSheet(null);toast('Friend removed');}catch(e){toast(e.message);}};
   const inviteFriend = id => { setSheet(null); if(stRef.current.session){ toast('Finish your current session first'); go('hangout'); return; } setPre([id]); go('hangout'); const f = stRef.current.friends.find(x => x.id === id); if(f) toast('Inviting ' + first(f.name)); };
   const resetAll = () => { window.irlSupabase?.auth.signOut(); try{ localStorage.removeItem(KEY); }catch(e){} const s = fresh(); stRef.current = s; setRaw(s); setNav({tab:'home', crew:null}); toast('Prototype reset'); };
   const replayIntro = async () => { await window.irlSupabase?.auth.signOut(); commit(s=>({...s,onboarded:false})); };
@@ -1581,7 +1598,7 @@ function App(){
   useEffect(()=>{const c=window.irlSupabase;if(!c){commit(s=>({...s,onboarded:false}));return;} c.auth.getSession().then(({data})=>{if(data.session) finishIntro(data.session.user).catch(e=>{commit(s=>({...s,onboarded:false}));toast(e.message);});else commit(s=>({...s,onboarded:false}));});},[]);
 
   const ctx = {state, commit, nav, setNav, go, sheet, setSheet, pre, setPre, now, toast, claim, checkIn, postStatus, react, createLobby, joinLobby, startSession, cancelSession, endEarly, shareSession,
-    addFriend, inviteFriend, resetAll, replayIntro, openCustomize, openFriend:id => setSheet({type:'friend', id}), openCrew:id => { setNav({tab:'crews', crew:id}); setSheet(null); }, openProfile:() => go('profile')};
+    addFriend, respondFriend, removeFriend, inviteFriend, resetAll, replayIntro, openCustomize, openFriend:id => setSheet({type:'friend', id}), openCrew:id => { setNav({tab:'crews', crew:id}); setSheet(null); }, openProfile:() => go('profile')};
 
   const screens = {home:Home, quests:Quests, hangout:Hangout, ranks:Ranks, crews:Crews, profile:Profile, settings:Settings};
   const Screen = screens[nav.tab] || Home;
