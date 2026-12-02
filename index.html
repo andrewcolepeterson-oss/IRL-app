@@ -1433,7 +1433,24 @@ function Onboarding({onDone}){
   async function submit(){
     setBusy(true); setNotice('');
     try { const c=window.irlSupabase; if(!c) throw Error('Connection unavailable. Refresh and try again.');
-      const result=login ? await c.auth.signInWithPassword({email:email.trim(),password}) : await c.auth.signUp({email:email.trim(),password,options:{data:{display_name:name.trim(),username:handle.trim()}}});
+    
+const result = login
+  ? await c.auth.signInWithPassword({
+      email: email.trim(),
+      password
+    })
+  : await c.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        emailRedirectTo: 'https://andrewcolepeterson-oss.github.io/IRL-app/',
+        data: {
+          display_name: name.trim(),
+          username: handle.trim()
+        }
+      }
+    });
+
       if(result.error) throw result.error;
       if(!result.data.session){setNotice('Check your email to confirm your account, then sign in.');setLogin(true);return;}
       await onDone(result.data.user);
