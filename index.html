@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>IRL</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <meta name="claude:viewport-fit-sides" content="cover"><script>
-  window.irlSupabase = window.supabase.createClient(
+  window.irlSupabase = window.supabase?.createClient(
     'https://fcdqhzhdfcuqjdcouvjd.supabase.co',
     'sb_publishable_QQTaEwL9gziQ5K3pAdwSIw_TEr9Kb8W'
   );
@@ -441,7 +441,7 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 /* ============================================================
    2. Helpers
    ============================================================ */
-const KEY = 'irl-prototype-v2';
+const KEY = 'irl-account-v3';
 const DAY = 86400000, MIN = 60000;
 const pad = n => String(n).padStart(2,'0');
 const dayKey = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
@@ -722,9 +722,12 @@ function normalize(s){
   if(s.session && s.session.phase === 'lobby' && Date.now() - s.session.createdAt > 10 * MIN) s = {...s, session:null};
   return s;
 }
+function fresh(){
+ const s=seed(); Object.assign(s.me,{name:'',handle:'',total:0,weekXP:0,seasonXP:0,sessions:0,streak:0,lastSessionDay:null,week:[0,0,0,0,0,0,0],unlocked:{},pr:Object.fromEntries(Object.keys(s.me.pr).map(k=>[k,{v:0,ts:null}]))}); Object.assign(s,{friends:[],rivals:[],groups:[],checks:{},claimed:{},qhist:[],feed:[],history:[]}); Object.assign(s.wk,{sessions:0,mins:0,solo:0,longest:0,hangouts:{}}); s.settings.speed=1; return s;
+}
 function load(){
-  try{ const raw = localStorage.getItem(KEY); if(raw){ const p = JSON.parse(raw); if(p && p.v === 2) return normalize(p); } }catch(e){}
-  return seed();
+  try{ const raw = localStorage.getItem(KEY); if(raw){ const p = JSON.parse(raw); if(p && p.v === 2) return normalize({...p,onboarded:false}); } }catch(e){}
+  return fresh();
 }
 const elapsedOf = (ss, now) => Math.min(ss.mins * 60, Math.max(0, (now - ss.startRealTs) / 1000 * ss.speed));
 /*==LOGIC_END==*/
@@ -1423,47 +1426,19 @@ function Settings(){
 /* ============================================================
    15. Intro
    ============================================================ */
-function Onboarding({onDone}){const [email, setEmail] = useState('');
-const [password, setPassword] = useState('');
-const [authError, setAuthError] = useState('');const [authLoading, setAuthLoading] = useState(false);
-const signUp = async () => {
-  if (authLoading) return;
-  setAuthError('');
-
-  if (!email.trim() || password.length < 8) {
-    setAuthError('Enter an email and a password with at least 8 characters.');
-    return;
-  }
-
-  setAuthLoading(true);
-
-  try {
-    const { data, error } = await window.irlSupabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        emailRedirectTo: window.location.origin + window.location.pathname,
-        data: {
-          username: handle.trim(),
-          display_name: name.trim()
-        }
-      }
-    });
-
-    if (error) throw error;
-
-    if (data.user) {
-      alert('Check your email to confirm your IRL account!');
-    }
-  } catch (error) {
-    setAuthError(error.message || 'Signup failed. Please try again.');
-  } finally {
-    setAuthLoading(false);
-  }
-};
-
+function Onboarding({onDone}){
   const {state} = useApp();
-  const [step, setStep] = useState(0), [name, setName] = useState(state.me.name), [handle, setHandle] = useState(state.me.handle);
+  const [step,setStep]=useState(0), [name,setName]=useState(''), [handle,setHandle]=useState('');
+  const [email,setEmail]=useState(''), [password,setPassword]=useState(''), [login,setLogin]=useState(false), [busy,setBusy]=useState(false), [notice,setNotice]=useState('');
+  async function submit(){
+    setBusy(true); setNotice('');
+    try { const c=window.irlSupabase; if(!c) throw Error('Connection unavailable. Refresh and try again.');
+      const result=login ? await c.auth.signInWithPassword({email:email.trim(),password}) : await c.auth.signUp({email:email.trim(),password,options:{data:{display_name:name.trim(),username:handle.trim()}}});
+      if(result.error) throw result.error;
+      if(!result.data.session){setNotice('Check your email to confirm your account, then sign in.');setLogin(true);return;}
+      await onDone(result.data.user);
+    } catch(e){setNotice(e.message || 'Unable to connect.');} finally{setBusy(false);}
+  }
   const last = 4;
   const fake = [{id:'a',name:'Maya Chen',xp:380,rank:1,isMe:false},{id:'b',name:'You',xp:342,rank:2,isMe:true},{id:'c',name:'Sam Okafor',xp:298,rank:3,isMe:false}];
   const body = [
@@ -1477,25 +1452,14 @@ const signUp = async () => {
       <div><h1>Quests in <em>real life.</em></h1><p className="sub">Daily, weekly and crew quests. Check in, earn XP, level up.</p></div></div>`,
     html`<div className="onb-body" key="3"><div style=${{width:'100%'}}><${Podium} rows=${fake} onPick=${() => {}}/></div>
       <div><h1>Crews. Seasons. <em>Glory.</em></h1><p className="sub">Climb the weekly board, win the monthly season and put your crew on top of the league.</p></div></div>`,
-    html`<div className="onb-body" key="4"><div><p className="eyebrow">Last step</p><h1>Pick your <em>name.</em></h1></div>`,
-      <div className="stack"><div><label className="label" htmlFor="ob-name">Display name</label><input id="ob-name" className="field" maxLength=${28} value=${name} onChange=${e => setName(e.target.value)}/></div>
-        <div><label className="label" htmlFor="ob-handle">Username</label><input id="ob-handle" className="field" maxLength=${20} autoCapitalize="none" value=${handle} onChange=${e => setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, ''))}/></div>
-value=${handle} onChange=${e => setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, ''))}/></div>       
-<div>
-  <label className="label">Email</label>
-<input className="field" type="email" placeholder="you@example.com" value=${email} onChange=${e => setEmail(e.target.value)} />
-</div>
-<div>
-  <label className="label">Password</label>
-<input className="field" type="password" placeholder="At least 8 characters" value=${password} onChange=${e => setPassword(e.target.value)} />
-</div>
-</div></div>`,
-
+    html`<div className="onb-body" key="4"><div><h1>${login?'Sign in':'Create your'} <em>${login?'to IRL.':'account.'}</em></h1></div>
+      <div className="stack" style=${{width:'100%'}}>${!login && html`<div><label className="label">Display name</label><input className="field" maxLength=${28} value=${name} onChange=${e=>setName(e.target.value)}/><label className="label">Username</label><input className="field" maxLength=${20} value=${handle} autoCapitalize="none" onChange=${e=>setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g,''))}/></div>`}
+      <label className="label">Email</label><input className="field" type="email" value=${email} onChange=${e=>setEmail(e.target.value)}/><label className="label">Password</label><input className="field" type="password" value=${password} onChange=${e=>setPassword(e.target.value)}/><button className="link" onClick=${()=>{setLogin(!login);setNotice('');}}>${login?'Create an account':'Already have an account? Sign in'}</button><p role="status">${notice}</p></div></div>`
   ][step];
-return html`<div className="onb"><div className="onb-in">
+  return html`<div className="onb"><div className="onb-in">
     <div className="onb-top"><div className="dots">${[0,1,2,3,4].map(i => html`<i key=${i} className=${i <= step ? 'on' : ''}></i>`)}</div>${step < last && html`<button className="link" onClick=${() => setStep(last)}>Skip</button>`}</div>
     ${body}
-    <button className="cta violet" disabled=${step === last && (!name.trim() || !handle.trim())} onClick=${() => step < last ? setStep(step + 1) : signUp()}>${step === 0 ? 'Get started' : step < last ? 'Next' : 'Enter IRL'}</button>
+    <button className="cta violet" disabled=${busy || (step === last && (!email.trim() || password.length < 6 || (!login && (!name.trim() || !handle.trim()))))} onClick=${() => step < last ? setStep(step + 1) : submit()}>${step === 0 ? 'Get started' : step < last ? 'Next' : busy ? 'Connecting…' : login ? 'Sign in' : 'Create account'}</button>
   </div></div>`;
 }
 
@@ -1527,7 +1491,7 @@ function App(){
   /* sessions */
   const createLobby = (mins, ids) => { const t = Date.now(); commit(s => ({...s, session:{phase:'lobby', code:genCode(), mins, host:'me', createdAt:t, invited:ids.map((id,i) => ({id, joinAt:t + 1300 * (i + 1) + Math.floor(Math.random() * 700)}))}})); setNow(t); };
   const joinLobby = code => { const t = Date.now(); commit(s => { const picks = s.friends.filter(f => f.status === 'friend').sort(() => Math.random() - .5).slice(0, 3);
-    return {...s, session:{phase:'lobby', code, mins:[15,25,45][Math.floor(Math.random() * 3)], host:picks[0].id, createdAt:t, autoStartAt:t + 4500, invited:picks.map((f,i) => ({id:f.id, joinAt:t + 900 * i}))}}; }); setNow(t); };
+    return {...s, session:{phase:'lobby', code, mins:[15,25,45][Math.floor(Math.random() * 3)], host:picks[0]?.id || 'me', createdAt:t, autoStartAt:t + 4500, invited:picks.map((f,i) => ({id:f.id, joinAt:t + 900 * i}))}}; }); setNow(t); };
   const startSession = () => { const t = Date.now(); outRef.current = 0;
     commit(s => { const x = s.session; if(!x || x.phase !== 'lobby') return s;
       const members = x.invited.filter(i => i.joinAt <= t).map(i => ({id:i.id, dropAt:Math.random() < .25 ? Math.round(x.mins * 60 * (.25 + Math.random() * .55)) : null}));
@@ -1589,9 +1553,15 @@ function App(){
     setTimeout(() => commit(s => ({...s, friends:s.friends.map(f => f.id === p.id ? {...f, status:'friend'} : f)})), 1600);
   };
   const inviteFriend = id => { setSheet(null); if(stRef.current.session){ toast('Finish your current session first'); go('hangout'); return; } setPre([id]); go('hangout'); const f = stRef.current.friends.find(x => x.id === id); if(f) toast('Inviting ' + first(f.name)); };
-  const resetAll = () => { try{ localStorage.removeItem(KEY); }catch(e){} const s = seed(); stRef.current = s; setRaw(s); setNav({tab:'home', crew:null}); toast('Prototype reset'); };
-  const replayIntro = () => commit(s => ({...s, onboarded:false}));
-  const finishIntro = (name, handle) => { commit(s => ({...s, onboarded:true, me:{...s.me, name, handle}})); setNav({tab:'home', crew:null}); };
+  const resetAll = () => { window.irlSupabase?.auth.signOut(); try{ localStorage.removeItem(KEY); }catch(e){} const s = fresh(); stRef.current = s; setRaw(s); setNav({tab:'home', crew:null}); toast('Prototype reset'); };
+  const replayIntro = async () => { await window.irlSupabase?.auth.signOut(); commit(s=>({...s,onboarded:false})); };
+  const finishIntro = async user => {
+    const c=window.irlSupabase;
+    let {data:p,error}=await c.from('profiles').select('id,username,display_name').eq('id',user.id).maybeSingle(); if(error) throw error;
+    if(!p){const m=user.user_metadata||{}; if(!m.username || !m.display_name) throw Error('Account profile is missing.'); const r=await c.from('profiles').insert({id:user.id,username:m.username,display_name:m.display_name}).select().single(); if(r.error) throw r.error; p=r.data;}
+    commit(s=>({... (s.accountId===user.id?s:fresh()),accountId:user.id,onboarded:true,me:{...(s.accountId===user.id?s.me:fresh().me),name:p.display_name,handle:p.username}})); setNav({tab:'home',crew:null});
+  };
+  useEffect(()=>{const c=window.irlSupabase;if(!c){commit(s=>({...s,onboarded:false}));return;} c.auth.getSession().then(({data})=>{if(data.session) finishIntro(data.session.user).catch(e=>{commit(s=>({...s,onboarded:false}));toast(e.message);});else commit(s=>({...s,onboarded:false}));});},[]);
 
   const ctx = {state, commit, nav, setNav, go, sheet, setSheet, pre, setPre, now, toast, claim, checkIn, postStatus, react, createLobby, joinLobby, startSession, cancelSession, endEarly, shareSession,
     addFriend, inviteFriend, resetAll, replayIntro, openCustomize, openFriend:id => setSheet({type:'friend', id}), openCrew:id => { setNav({tab:'crews', crew:id}); setSheet(null); }, openProfile:() => go('profile')};
