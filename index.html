@@ -612,7 +612,7 @@ function bumpPR(st, key, val, label, broke){
 }
 function finishSession(s, serverXP){
   const x = s.session, now = Date.now(), today = dayKey();
-  const stay = x.members.filter(m => m.dropAt == null).map(m => m.id);
+  const stay = (x.members||[]).filter(m => m.status==='completed').map(m => m.id);
   const rankBefore = rankOf(s);
   const gap = s.me.lastSessionDay ? dayDiff(s.me.lastSessionDay, today) : 99;
   const streak = gap === 0 ? s.me.streak : gap === 1 ? s.me.streak + 1 : 1;
@@ -625,8 +625,8 @@ function finishSession(s, serverXP){
     me:{...s.me, sessions:s.me.sessions + 1, streak, lastSessionDay:today, week},
     today:{...s.today, sessions:s.today.sessions + 1, mins:s.today.mins + x.mins, maxFriends:Math.max(s.today.maxFriends, stay.length), solo:s.today.solo + (stay.length === 0 ? 1 : 0)},
     wk:{...s.wk, sessions:s.wk.sessions + 1, mins:s.wk.mins + x.mins, solo:s.wk.solo + (stay.length === 0 && x.mins >= 25 ? 1 : 0), longest:Math.max(s.wk.longest, x.mins), hangouts:hang},
-    friends:s.friends.map(f => stay.includes(f.id) ? {...f, week:f.week + fx, season:f.season + fx, total:f.total + fx, wmin:f.wmin + x.mins, sessions:f.sessions + 1, lastTs:now} : f)};
-  const g = gainXP(st, sc.total); st = g.s;
+    friends:s.friends};
+  const g = gainXP(st, sc.total); st = {...g.s,me:{...g.s.me,secureTotal:(s.me.secureTotal||0)+sc.total,secureWeek:(s.me.secureWeek||0)+sc.total}};
   const broke = [];
   st = bumpPR(st, 'longest', x.mins, 'Longest session', broke);
   st = bumpPR(st, 'dayMin', st.today.mins, 'Most minutes in a day', broke);
@@ -635,12 +635,12 @@ function finishSession(s, serverXP){
   const rankAfter = rankOf(st);
   st = {...st, me:{...st.me, rankDelta:rankBefore - rankAfter}};
   const names = stay.map(id => s.friends.find(f => f.id === id)).filter(Boolean).map(f => first(f.name));
-  const withTxt = names.length ? 'with ' + names.join(' and ') : 'on my own';
+  const withTxt = x.groupId ? 'group session' : 'on my own';
   const share = s.settings.autoShare;
   if(share) st = mkPost(st, {who:'me', kind:'session', title:x.mins + ' min ' + (names.length ? 'hangout' : 'session'), sub:withTxt, xp:sc.total});
   if(g.level && share) st = mkPost(st, {who:'me', kind:'level', title:'Level ' + g.level, sub:titleOf(g.level)});
   const a = checkAch(st); st = a.s;
-  st = {...st, history:[{id:uid(), title:names.length ? 'Hangout with ' + names.join(' and ') : 'Solo session', mins:x.mins, pts:sc.total, ts:now}, ...st.history],
+  st = {...st, history:[{id:uid(), title:x.groupId ? 'Group session' : 'Solo session', mins:x.mins, pts:sc.total, ts:now}, ...st.history],
     session:{...x, phase:'done', result:{lines:sc.lines, total:sc.total, mins:x.mins, rankBefore, rankAfter, level:g.level, ach:a.fresh, broke, shared:share, withTxt}}};
   return st;
 }
@@ -711,12 +711,12 @@ function normalize(s){
     const rows = board(s, 'week'), me = rows.find(r => r.isMe);
     s = {...s, lastWeek:{winner:rows[0].isMe ? 'You' : rows[0].name, winnerXP:rows[0].xp, myRank:me.rank, myXP:me.xp, size:rows.length},
       me:{...s.me, weekXP:0, rankDelta:0}, wk:{id:wid, sessions:0, mins:0, solo:0, longest:0, hangouts:{}},
-      friends:s.friends.map(f => ({...f, week:Math.round(f.week * rnd(.04,.2)), wmin:Math.round(f.wmin * rnd(.04,.2))})),
+      friends:s.friends.map(f => ({...f, week:0, wmin:0})),
       rivals:s.rivals.map(r => ({...r, week:Math.round(r.week * rnd(.04,.2))}))};
   }
   if(s.season.id !== sid){
     s = {...s, season:{id:sid}, me:{...s.me, seasonXP:0},
-      friends:s.friends.map(f => ({...f, season:Math.round(f.season * rnd(.03,.1))})), rivals:s.rivals.map(r => ({...r, season:Math.round(r.season * rnd(.03,.1))}))};
+      friends:s.friends, rivals:s.rivals.map(r => ({...r, season:Math.round(r.season * rnd(.03,.1))}))};
   }
 
   if(s.session && s.session.phase === 'lobby' && Date.now() - s.session.createdAt > 10 * MIN) s = {...s, session:null};
@@ -1053,62 +1053,59 @@ function Hangout(){
   if(ss && ss.phase === 'done') return html`<${Done}/>`;
   return html`<${Idle}/>`;
 }
+function GroupRoster({group}){
+  const {state}=useApp();
+  const labels={invited:'Invited',joined:group.status==='active'?'In session':'Ready',declined:'Declined',completed:'Completed',left:'Left'};
+  return html`<div className="card tight">${group.members.map(m=>html`<div className="row" key=${m.user_id}><${Avatar} name=${m.display_name||m.username} me=${m.user_id===state.accountId}/><div className="grow"><b>${m.user_id===state.accountId?'You':m.display_name||m.username}</b><p className="muted" style=${{fontSize:12}}>${m.user_id===group.host_id?'Host':'@'+m.username}</p></div><span className=${'pill'+(['left','declined','invited'].includes(m.status)?' plain':'')}>${labels[m.status]||m.status}${m.status==='completed'?' · '+m.xp+' XP':''}</span></div>`)}</div>`;
+}
+function GroupPanel(){
+  const {state,groupList,groupAction,groupBusy,groupError}=useApp();
+  const waiting=groupList.filter(g=>g.status==='waiting'&&['invited','joined'].includes(g.my_status));
+  const recent=groupList.filter(g=>g.status!=='waiting'&&g.my_status!=='invited'&&g.my_status!=='joined').slice(0,3);
+  return html`<div className="stack" style=${{gap:16}}>
+    ${groupError&&html`<p className="muted">Group sync unavailable. Retrying automatically.</p>`}
+    ${waiting.map(g=>{const host=g.members.find(m=>m.user_id===g.host_id),mine=g.host_id===state.accountId,ready=g.members.some(m=>m.user_id!==g.host_id&&m.status==='joined');return html`<${Section} key=${g.id} title=${g.my_status==='invited'?'Session invitation':mine?'Your group lobby':'Joined lobby'}>
+      <div className="card stack"><b>${g.target_minutes} minute hangout</b><p className="muted">${mine?'Invite sent. Wait for a friend to accept.':(host?.display_name||host?.username||'A friend')+' is hosting.'}</p></div>
+      <${GroupRoster} group=${g}/>
+      ${g.my_status==='invited'?html`<div className="stack"><button className="cta violet" disabled=${groupBusy} onClick=${()=>groupAction('irl_group_respond',{p_group:g.id,p_accept:true},'Joined lobby')}>Accept invitation</button><button className="cta ghost" disabled=${groupBusy} onClick=${()=>groupAction('irl_group_respond',{p_group:g.id,p_accept:false},'Invitation declined')}>Decline</button></div>`:html`<div className="stack">${mine?html`<button className="cta violet" disabled=${groupBusy||!ready} onClick=${()=>groupAction('irl_group_start',{p_group:g.id},'Group session started')}>${ready?'Start group session':'Waiting for a friend'}</button>`:html`<p className="muted">Waiting for the host to start.</p>`}<button className="cta ghost" disabled=${groupBusy} onClick=${()=>groupAction('irl_group_leave',{p_group:g.id},mine?'Lobby cancelled':'Left lobby')}>${mine?'Cancel lobby':'Leave lobby'}</button></div>`}
+    <//>`;})}
+    ${recent.length>0&&html`<${Section} title="Recent group sessions">${recent.map(g=>html`<div key=${g.id} className="card stack"><div className="between"><b>${g.target_minutes} min hangout</b><span className="pill">${g.status==='active'?'Still running':g.status}</span></div><p className="muted">Your result: ${g.my_status==='completed'?'+'+(g.members.find(m=>m.user_id===state.accountId)?.xp||0)+' XP':g.my_status}</p></div>`)}<//>`}
+  </div>`;
+}
 function Idle(){
-  const {state, createLobby, joinLobby, pre, setPre, toast} = useApp();
-  const friends = state.friends.filter(f => f.status === 'friend');
-  const [mode, setMode] = useState('create');
-  const [mins, setMins] = useState(25);
-  const [sel, setSel] = useState(() => (pre.length ? pre : friends.slice(0,2).map(f => f.id)).filter(id => friends.some(f => f.id === id)));
-  const [code, setCode] = useState('');
-  useEffect(() => { if(pre.length) setPre([]); }, []);
-  const toggle = id => setSel(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]);
-  const est = score(mins, sel.length, liveStreak(state.me) + 1).total;
-  const helps = allQuests(questList(state)).filter(q => q.kind === 'auto' && !q.claimed && !q.sweep).slice(0, 3);
+  const {state,createLobby,pre,setPre,toast,groupBusy}=useApp();
+  const friends=state.friends.filter(f=>f.status==='friend');
+  const [mins,setMins]=useState(25);
+  const [sel,setSel]=useState(()=>pre.filter(id=>friends.some(f=>f.id===id)).slice(0,7));
+  useEffect(()=>{if(pre.length)setPre([]);},[]);
+  const selected=sel.filter(id=>friends.some(f=>f.id===id));
+  const toggle=id=>{if(selected.includes(id))setSel(selected.filter(x=>x!==id));else if(selected.length<7)setSel([...selected,id]);else toast('Choose up to seven friends');};
   return html`<div className="screen">
-    <${Head} eyebrow="Hangout" title=${html`Phones down. <em>Together.</em>`} sub="Everyone who stays off their phone until the timer ends earns XP."/>
-    <${Seg} items=${[{k:'create',label:'Create'},{k:'join',label:'Join with code'}]} value=${mode} onChange=${setMode}/>
-    ${mode === 'create' ? html`<div className="stack" style=${{gap:18}}>
-        <div><span className="label">How long</span><div className="chips">${DURATIONS.map(d => html`<button key=${d} className="chip" aria-pressed=${mins === d} onClick=${() => setMins(d)}>${d} min</button>`)}</div></div>
-        <div><span className="label">Invite friends</span><div className="chips">${friends.map(f => html`<button key=${f.id} className="chip" aria-pressed=${sel.includes(f.id)} onClick=${() => toggle(f.id)}>${first(f.name)}</button>`)}</div></div>
-        <div className="card stack" style=${{gap:10}}><div className="between"><span className="muted">XP if everyone stays in</span><span className="xp-num num">~${est}</span></div>
-          ${helps.length > 0 && html`<p className="muted" style=${{fontSize:13}}>Moves your quests: ${helps.map(q => q.title).join(', ')}.</p>`}</div>
-        <button className="cta violet" onClick=${() => createLobby(mins, sel)}>Open lobby</button>
-      </div>` : html`<div className="stack" style=${{gap:14}}>
-        <div><label className="label" htmlFor="join-code">Invite code</label><input id="join-code" className="field" placeholder="IRL-7K2Q" maxLength=${8} autoCapitalize="characters" autoComplete="off" value=${code} onChange=${e => setCode(e.target.value.toUpperCase())}/></div>
-        <button className="cta violet" disabled=${code.trim().length < 4} onClick=${() => friends.length ? joinLobby(code.trim()) : toast('Add a friend first')}>Join session</button>
-        <button className="muted" style=${{fontSize:13}} onClick=${() => setCode('IRL-7K2Q')}>No code handy? Tap to try IRL-7K2Q</button>
-      </div>`}
+    <${Head} eyebrow="Hangout" title=${html`Phones down. <em>Together.</em>`} sub="Finish the timer to earn XP. Phone-use detection is not available on the web yet."/>
+    <${GroupPanel}/>
+    <div className="stack" style=${{gap:18}}>
+      <div><span className="label">How long</span><div className="chips">${DURATIONS.map(d=>html`<button key=${d} className="chip" aria-pressed=${mins===d} onClick=${()=>setMins(d)}>${d} min</button>`)}</div></div>
+      <div><span className="label">Invite friends (optional)</span><div className="chips">${friends.map(f=>html`<button key=${f.id} className="chip" aria-pressed=${selected.includes(f.id)} onClick=${()=>toggle(f.id)}>${first(f.name)}</button>`)}</div>${!friends.length&&html`<p className="muted">Add and accept a friend to start a group session.</p>`}</div>
+      <div className="card between"><span className="muted">XP per completed session</span><span className="xp-num num">${mins+10}</span></div>
+      <button className="cta violet" disabled=${groupBusy} onClick=${()=>createLobby(mins,selected)}>${selected.length?'Open group lobby':'Prepare solo session'}</button>
+    </div>
   </div>`;
 }
 function Lobby(){
-  const {state, now, startSession, cancelSession, toast} = useApp();
-  const ss = state.session, byId = id => state.friends.find(f => f.id === id), mine = ss.host === 'me';
-  const joined = ss.invited.filter(i => i.joinAt <= now);
-  const copy = () => { try{ navigator.clipboard.writeText(ss.code).then(() => toast('Code copied'), () => toast('Code: ' + ss.code)); }catch(e){ toast('Code: ' + ss.code); } };
-  return html`<div className="screen">
-    <${Head} eyebrow=${mine ? 'Your lobby' : 'Joined ' + first(byId(ss.host).name) + '’s hangout'} title=${ss.mins + ' minutes'} right=${null}/>
-    <div className="card stack" style=${{alignItems:'center', gap:10}}><span className="eyebrow">Invite code</span><div className="code">${ss.code}</div><button className="btn-sm" onClick=${copy}><${Icon} name="copy" size=${15}/> Copy code</button></div>
-    <${Section} title="In the lobby"><div className="card tight">
-      <div className="row"><${Avatar} name=${state.me.name} photo=${state.me.photo} me=${true}/><div className="grow"><b>You</b></div><span className="pill">${mine ? 'Host' : 'Ready'}</span></div>
-      ${ss.invited.filter(i => byId(i.id)).map(i => { const f = byId(i.id), on = i.joinAt <= now; return html`<div key=${i.id} className="row"><${Avatar} name=${f.name}/><div className="grow"><b>${f.name}</b></div><span className=${on ? 'pill' : 'pill plain'}>${on ? (!mine && i.id === ss.host ? 'Host' : 'Ready') : 'Invited'}</span></div>`; })}
-    </div><//>
-    ${mine ? html`<div className="stack"><button className="cta violet" onClick=${startSession}>Start${joined.length ? ' with ' + joined.length + (joined.length === 1 ? ' friend' : ' friends') : ''}</button><button className="cta ghost" onClick=${cancelSession}>Cancel</button></div>`
-      : html`<div className="stack"><p className="muted" style=${{textAlign:'center'}}>Starting in a moment...</p><button className="cta ghost" onClick=${cancelSession}>Leave</button></div>`}
-  </div>`;
+  const {state,startSession,cancelSession,groupBusy}=useApp();
+  const ss=state.session;
+  return html`<div className="screen"><${Head} eyebrow="Solo session" title=${ss.mins+' minutes'} right=${null}/><div className="card between"><span>XP on completion</span><span className="xp-num num">${ss.mins+10}</span></div><button className="cta violet" disabled=${groupBusy} onClick=${startSession}>Start session</button><button className="cta ghost" disabled=${groupBusy} onClick=${cancelSession}>Cancel</button></div>`;
 }
 function Active(){
-  const {state, now, endEarly} = useApp();
-  const ss = state.session, [confirm, setConfirm] = useState(false);
-  const el = elapsedOf(ss, now), total = ss.mins * 60, byId = id => state.friends.find(f => f.id === id);
+  const {state,now,endEarly,groupList,groupBusy}=useApp();
+  const ss=state.session,[confirm,setConfirm]=useState(false);
+  const el=elapsedOf(ss,now),total=ss.mins*60,group=groupList.find(g=>g.id===ss.groupId);
   return html`<div className="screen">
-    <${Head} eyebrow="Phone-free session" title=${html`Stay <em>off.</em>`} right=${null}/>
-    <${Ring} pct=${el / total}><span className="timer">${fmt(Math.max(0, total - el))}</span><span className="muted" style=${{fontSize:13}}>of ${ss.mins} min${ss.speed > 1 ? ' (demo speed)' : ''}</span><span className="xp" style=${{marginTop:8}}>+${Math.floor(el / 60) * POINTS.perMinute} XP so far</span><//>
-    <${Section} title="Who is still in"><div className="card tight">
-      <div className="row"><${Avatar} name=${state.me.name} photo=${state.me.photo} me=${true}/><div className="grow"><b>You</b></div><span className="pill">In</span></div>
-      ${ss.members.filter(m => byId(m.id)).map(m => { const f = byId(m.id), out = m.dropAt != null && el >= m.dropAt; return html`<div key=${m.id} className="row" style=${{opacity:out ? .45 : 1}}><${Avatar} name=${f.name}/><div className="grow"><b>${f.name}</b></div><span className=${out ? 'pill plain' : 'pill'}>${out ? 'Picked up' : 'In'}</span></div>`; })}
-    </div><//>
-    ${confirm ? html`<div className="stack"><p className="muted" style=${{textAlign:'center'}}>Ending now means no XP for this session.</p><button className="btn btn-danger" onClick=${endEarly}>End session</button><button className="cta ghost" onClick=${() => setConfirm(false)}>Keep going</button></div>`
-      : html`<button className="cta ghost" onClick=${() => setConfirm(true)}>End early</button>`}
+    <${Head} eyebrow=${ss.groupId?'Group session':'Phone-free session'} title=${html`Stay <em>off.</em>`} right=${null}/>
+    <${Ring} pct=${el/total}><span className="timer">${fmt(Math.max(0,total-el))}</span><span className="muted" style=${{fontSize:13}}>of ${ss.mins} min</span><span className="xp" style=${{marginTop:8}}>+${ss.mins+10} XP on completion</span><//>
+    ${group?html`<${Section} title="Group participants"><${GroupRoster} group=${group}/><//>`:html`<div className="card row"><${Avatar} name=${state.me.name} photo=${state.me.photo} me=${true}/><div className="grow"><b>You</b></div><span className="pill">In session</span></div>`}
+    <p className="muted" style=${{fontSize:13,textAlign:'center'}}>Timer status only. This web version cannot detect or block other apps.</p>
+    ${confirm?html`<div className="stack"><p className="muted" style=${{textAlign:'center'}}>Ending now means no XP for this session.</p><button className="btn btn-danger" disabled=${groupBusy} onClick=${endEarly}>End session</button><button className="cta ghost" onClick=${()=>setConfirm(false)}>Keep going</button></div>`:html`<button className="cta ghost" disabled=${groupBusy} onClick=${()=>setConfirm(true)}>End early</button>`}
   </div>`;
 }
 function Done(){
@@ -1505,43 +1502,69 @@ function App(){
   useEffect(() => { const t = setInterval(() => { setNow(Date.now()); commit(s => s); }, running ? 250 : 30000); return () => clearInterval(t); }, [running]);
   useEffect(() => { window.scrollTo(0, 0); }, [nav.tab, nav.crew]);
 
-  /* sessions */
-  const createLobby = (mins, ids) => { if(ids.length){toast('Group sessions are not connected yet');return;}  const t = Date.now(); commit(s => ({...s, session:{phase:'lobby', code:genCode(), mins, host:'me', createdAt:t, invited:ids.map((id,i) => ({id, joinAt:t + 1300 * (i + 1) + Math.floor(Math.random() * 700)}))}})); setNow(t); };
-  const joinLobby = code => toast('Group sessions are not connected yet');
-  const saving = useRef(false);
-  const startSession = async () => {
-    const old=stRef.current,x=old.session;if(saving.current||!x||x.phase!=='lobby')return;
-    saving.current=true;
+  /* Real multiplayer and secure solo sessions */
+  const saving=useRef(false), groupEpoch=useRef(0), pollBusy=useRef(false), retryAt=useRef(0);
+  const [groupBusy,setGroupBusy]=useState(false),[groupData,setGroupData]=useState({id:null,list:[],error:false});
+  const groupList=groupData.id===state.accountId?groupData.list:[];
+  const groupError=groupData.id===state.accountId&&groupData.error;
+  const beginSave=()=>{if(saving.current)return false;saving.current=true;groupEpoch.current++;setGroupBusy(true);return true;};
+  const endSave=()=>{saving.current=false;groupEpoch.current++;setGroupBusy(false);};
+  const activeFrom=(v)=>({phase:'active',cloudId:v.id,groupId:v.group_id||null,mins:v.target_minutes,startRealTs:Date.parse(v.started_at),speed:1,members:[],invited:[]});
+  const refreshGroups=async()=>{
+    const id=stRef.current.accountId,epoch=groupEpoch.current;
+    if(!id||!stRef.current.onboarded||saving.current||pollBusy.current)return;
+    pollBusy.current=true;
+    try{
+      const r=await window.irlSupabase.rpc('irl_group_list');if(r.error)throw r.error;
+      if(stRef.current.accountId!==id||!stRef.current.onboarded||epoch!==groupEpoch.current||saving.current)return;
+      const list=Array.isArray(r.data)?r.data:[];
+      setGroupData({id,list,error:false});
+      const active=list.find(g=>g.status==='active'&&g.my_status==='joined'&&g.my_session_id&&g.started_at);
+      const cur=stRef.current.session;
+      if(active&&cur?.cloudId!==active.my_session_id){
+        commit(s=>({...s,session:activeFrom({id:active.my_session_id,group_id:active.id,target_minutes:active.target_minutes,started_at:active.started_at})}));setNow(Date.now());
+      }else if(!active&&cur?.phase==='active'&&cur.groupId){
+        commit(s=>({...s,session:null}));syncSessions(id).catch(console.error);refreshFriends().catch(console.error);
+      }
+    }catch(e){if(stRef.current.accountId===id&&epoch===groupEpoch.current)setGroupData(old=>({id,list:old.id===id?old.list:[],error:true}));console.error('Group sync',e);}
+    finally{pollBusy.current=false;}
+  };
+  useEffect(()=>{if(!state.onboarded||!state.accountId)return;refreshGroups();const t=setInterval(refreshGroups,3000);return()=>clearInterval(t);},[state.onboarded,state.accountId]);
+  const groupAction=async(name,args,message)=>{
+    const id=stRef.current.accountId;if(!id||!stRef.current.onboarded||!beginSave())return;
+    try{const r=await window.irlSupabase.rpc(name,args);if(r.error)throw r.error;if(stRef.current.accountId===id)toast(message);}
+    catch(e){toast(e.message||'Group request failed');}finally{endSave();refreshGroups();}
+  };
+  const createLobby=(mins,ids)=>{
+    if(saving.current||stRef.current.session)return;
+    if(ids.length){groupAction('irl_group_create',{p_minutes:mins,p_friends:ids},'Group lobby created');return;}
+    const t=Date.now();commit(s=>({...s,session:{phase:'lobby',mins,host:'me',createdAt:t,invited:[]}}));setNow(t);
+  };
+  const startSession=async()=>{
+    const old=stRef.current,x=old.session;if(!x||x.phase!=='lobby'||!beginSave())return;
     try{const r=await window.irlSupabase.rpc('irl_start_secure',{p_minutes:x.mins});if(r.error)throw r.error;
-      const v=r.data; if(stRef.current.accountId!==old.accountId)return;
-      commit(s=>({...s,session:{...x,phase:'active',startRealTs:Date.parse(v.started_at),speed:1,members:[],cloudId:v.id,mins:v.target_minutes}}));setNow(Date.now());
-    }catch(e){toast(e.message);}finally{saving.current=false;}
+      if(stRef.current.accountId!==old.accountId)return;
+      commit(s=>({...s,session:activeFrom(r.data)}));setNow(Date.now());
+    }catch(e){toast(e.message);}finally{endSave();refreshGroups();}
   };
-  const cancelSession = () => {if(!saving.current)commit(s=>({...s,session:null}));};
-  const endEarly = async () => {
-    const old=stRef.current,x=old.session;if(saving.current||!x)return;saving.current=true;
-    try{const r=await window.irlSupabase.rpc('irl_finish_secure',{p_id:x.cloudId,p_cancel:true});if(r.error)throw r.error;if(stRef.current.accountId===old.accountId)commit(s=>({...s,session:null}));toast('Session ended. No XP this time.');}catch(e){toast(e.message);}finally{saving.current=false;}
+  const cancelSession=()=>{if(!saving.current)commit(s=>({...s,session:null}));};
+  const endEarly=async()=>{
+    const old=stRef.current,x=old.session;if(!x||!x.cloudId||!beginSave())return;
+    try{const r=await window.irlSupabase.rpc('irl_finish_secure',{p_id:x.cloudId,p_cancel:true});if(r.error)throw r.error;
+      if(stRef.current.accountId===old.accountId){commit(s=>({...s,session:null}));toast(r.data.completed?'Session already completed':'Session ended. No XP this time.');await syncSessions(old.accountId);}
+    }catch(e){toast(e.message);}finally{endSave();refreshGroups();}
   };
-  const finish = async () => {
-    const old=stRef.current,x=old.session;if(saving.current||!old.onboarded||!x||x.phase!=='active'||elapsedOf(x,Date.now())<x.mins*60)return;
-    saving.current=true;
+  const finish=async()=>{
+    const old=stRef.current,x=old.session;if(!old.onboarded||!x||x.phase!=='active'||Date.now()<retryAt.current||elapsedOf(x,Date.now())<x.mins*60||!beginSave())return;
     try{const r=await window.irlSupabase.rpc('irl_finish_secure',{p_id:x.cloudId,p_cancel:false});if(r.error)throw r.error;
       if(stRef.current.accountId!==old.accountId||stRef.current.session?.cloudId!==x.cloudId)return;
-      const v=r.data; if(!v.completed){commit(s=>({...s,session:null}));return;}
+      const v=r.data;if(!v.completed){commit(s=>({...s,session:null}));return;}
       commit(s=>finishSession(s,v.xp));await syncSessions(old.accountId);await refreshFriends();
-    }catch(e){toast('Session sync failed: '+e.message);}finally{saving.current=false;}
+    }catch(e){retryAt.current=Date.now()+3000;toast('Session sync failed: '+e.message);}finally{endSave();refreshGroups();}
   };
   const shareSession = () => commit(s => { const r = s.session && s.session.result; if(!r || r.shared) return s;
     const st = mkPost(s, {who:'me', kind:'session', title:r.mins + ' min session', sub:r.withTxt, xp:r.total}); return {...st, session:{...st.session, result:{...r, shared:true}}}; });
-  useEffect(() => {
-    const x = state.session; if(!x) return;
-    if(x.phase === 'lobby' && x.autoStartAt && Date.now() >= x.autoStartAt) startSession();
-    if(x.phase === 'active'){
-      const el = elapsedOf(x, Date.now()), outs = x.members.filter(m => m.dropAt != null && el >= m.dropAt);
-      if(outs.length > outRef.current){ outRef.current = outs.length; const f = state.friends.find(y => y.id === outs[outs.length - 1].id); if(f) toast(first(f.name) + ' picked up their phone'); }
-      if(el >= x.mins * 60) finish();
-    }
-  }, [now, state.session]);
+  useEffect(()=>{if(state.session?.phase==='active'&&elapsedOf(state.session,Date.now())>=state.session.mins*60)finish();},[now,state.session]);
 
   /* quests and feed */
   const claim = q => { let rew = null; commit(s => { if(s.claimed[q.key]) return s; const r = awardQuest(s, q); rew = r.reward; return r.s; }); if(rew) setReward(rew); };
@@ -1559,27 +1582,16 @@ function App(){
       const a = checkAch(st); fresh = a.fresh; return a.s; });
     if(fresh.length) toast('Achievement unlocked: ' + ACH.find(a => a.id === fresh[0]).title);
   };
-  useEffect(() => {
-    const pend = state.feed.filter(p => p.who === 'me' && p.pend);
-    if(!pend.length) return;
-    commit(s => ({...s, feed:s.feed.map(p => p.pend ? {...p, pend:false} : p)}));
-    pend.forEach(post => {
-      const g = post.group && state.groups.find(x => x.id === post.group);
-      let pool = state.friends.filter(f => f.status === 'friend' && (!g || g.members.includes(f.id))).sort(() => Math.random() - .5);
-      pool.slice(0, 1 + Math.floor(Math.random() * 3)).forEach((f,i) => setTimeout(() => {
-        commit(s => addReact(s, post.id, f.id, REACTS[Math.floor(Math.random() * 3)].k, 'add'));
-        if(stRef.current.settings.notif.react) toast(first(f.name) + ' reacted to your post');
-      }, 2500 + i * 2400 + Math.random() * 800));
-    });
-  }, [state.feed]);
+  // The feed is still local; never simulate reactions from real accounts.
+  useEffect(()=>{if(state.feed.some(p=>p.pend))commit(s=>({...s,feed:s.feed.map(p=>p.pend?{...p,pend:false}:p)}));},[state.feed]);
 
   const syncSessions = async id => {
-    const r=await window.irlSupabase.from('irl_secure_sessions').select('id,target_minutes,xp,ended_at').eq('user_id',id).eq('completed',true).order('ended_at',{ascending:false}); if(r.error)throw r.error;
+    const r=await window.irlSupabase.from('irl_secure_sessions').select('id,target_minutes,xp,ended_at,group_id').eq('user_id',id).eq('completed',true).order('ended_at',{ascending:false}); if(r.error)throw r.error;
     if(stRef.current.accountId!==id || !stRef.current.onboarded)return;
     const rows=r.data.map(x=>({...x,minutes:x.target_minutes,completed_at:x.ended_at})), today=dayKey(), wid=weekId(), sid=seasonId(), sum=(a,k)=>a.reduce((n,x)=>n+x[k],0), day=x=>dayKey(new Date(x.completed_at));
     const days=[...new Set(rows.map(day))].sort().reverse(); let streak=days.length?1:0; while(streak<days.length && dayDiff(days[streak],days[streak-1])===1)streak++;
     const w=rows.filter(x=>weekId(new Date(x.completed_at))===wid), d=rows.filter(x=>day(x)===today), m=rows.filter(x=>seasonId(new Date(x.completed_at))===sid);
-    commit(s=>({...s,me:{...s.me,secureTotal:sum(rows,'xp'),secureWeek:sum(w,'xp'),total:sum(rows,'xp'),weekXP:sum(w,'xp'),seasonXP:sum(m,'xp'),sessions:rows.length,streak,lastSessionDay:days[0]||null,week:Array.from({length:7},(_,i)=>{const t=new Date();t.setDate(t.getDate()-6+i);return sum(rows.filter(x=>day(x)===dayKey(t)),'minutes');})},today:{...s.today,day:today,sessions:d.length,mins:sum(d,'minutes'),solo:d.length},wk:{...s.wk,id:wid,sessions:w.length,mins:sum(w,'minutes'),solo:w.filter(x=>x.minutes>=25).length,longest:Math.max(0,...w.map(x=>x.minutes))},history:rows.map(x=>({id:x.id,title:'Solo session',mins:x.minutes,pts:x.xp,ts:Date.parse(x.completed_at)}))}));
+    commit(s=>({...s,me:{...s.me,secureTotal:sum(rows,'xp'),secureWeek:sum(w,'xp'),total:sum(rows,'xp'),weekXP:sum(w,'xp'),seasonXP:sum(m,'xp'),sessions:rows.length,streak,lastSessionDay:days[0]||null,week:Array.from({length:7},(_,i)=>{const t=new Date();t.setDate(t.getDate()-6+i);return sum(rows.filter(x=>day(x)===dayKey(t)),'minutes');})},today:{...s.today,day:today,sessions:d.length,mins:sum(d,'minutes'),solo:d.filter(x=>!x.group_id).length},wk:{...s.wk,id:wid,sessions:w.length,mins:sum(w,'minutes'),solo:w.filter(x=>!x.group_id&&x.minutes>=25).length,longest:Math.max(0,...w.map(x=>x.minutes))},history:rows.map(x=>({id:x.id,title:x.group_id?'Group session':'Solo session',mins:x.minutes,pts:x.xp,ts:Date.parse(x.completed_at)}))}));
   };
   useEffect(()=>{if(state.onboarded && state.accountId)syncSessions(state.accountId).catch(e=>toast('Could not load sessions: '+e.message));},[state.onboarded,state.accountId]);
   /* friends, nav */
@@ -1608,19 +1620,19 @@ function App(){
   const removeFriend=async f=>{try{const r=await window.irlSupabase.from('irl_friend_requests').delete().eq('sender',f.sender).eq('recipient',f.recipient);if(r.error)throw r.error;await refreshFriends();setSheet(null);toast('Friend removed');}catch(e){toast(e.message);}};
   const inviteFriend = id => { setSheet(null); if(stRef.current.session){ toast('Finish your current session first'); go('hangout'); return; } setPre([id]); go('hangout'); const f = stRef.current.friends.find(x => x.id === id); if(f) toast('Inviting ' + first(f.name)); };
   const resetAll = () => { window.irlSupabase?.auth.signOut(); try{ localStorage.removeItem(KEY); }catch(e){} const s = fresh(); stRef.current = s; setRaw(s); setNav({tab:'home', crew:null}); toast('Prototype reset'); };
-  const replayIntro = async () => { await window.irlSupabase?.auth.signOut(); commit(s=>({...s,onboarded:false})); };
+  const replayIntro = async () => { await window.irlSupabase?.auth.signOut();groupEpoch.current++;setGroupData({id:null,list:[],error:false});commit(s=>({...s,onboarded:false,session:null})); };
   const finishIntro = async user => {
     const c=window.irlSupabase;
     let {data:p,error}=await c.from('profiles').select('id,username,display_name').eq('id',user.id).maybeSingle(); if(error) throw error;
     if(!p){const m=user.user_metadata||{}; if(!m.username || !m.display_name) throw Error('Account profile is missing.'); const r=await c.from('profiles').insert({id:user.id,username:m.username,display_name:m.display_name}).select().single(); if(r.error) throw r.error; p=r.data;}
     commit(s=>({... (s.accountId===user.id?s:fresh()),accountId:user.id,onboarded:true,me:{...(s.accountId===user.id?s.me:fresh().me),name:p.display_name,handle:p.username}})); setNav({tab:'home',crew:null});
-    const active=await c.from('irl_secure_sessions').select('id,started_at,target_minutes').eq('user_id',user.id).is('ended_at',null).maybeSingle();
+    const active=await c.from('irl_secure_sessions').select('id,started_at,target_minutes,group_id').eq('user_id',user.id).is('ended_at',null).maybeSingle();
     if(active.error){toast(active.error.message);return;}
-    if(stRef.current.accountId===user.id)commit(s=>({...s,session:active.data?{phase:'active',cloudId:active.data.id,mins:active.data.target_minutes,startRealTs:Date.parse(active.data.started_at),speed:1,members:[],invited:[]}:null}));
+    if(stRef.current.accountId===user.id&&stRef.current.onboarded)commit(s=>({...s,session:active.data?activeFrom(active.data):s.session?.groupId?s.session:null}));
   };
   useEffect(()=>{const c=window.irlSupabase;if(!c){commit(s=>({...s,onboarded:false}));return;} c.auth.getSession().then(({data})=>{if(data.session) finishIntro(data.session.user).catch(e=>{commit(s=>({...s,onboarded:false}));toast(e.message);});else commit(s=>({...s,onboarded:false}));});},[]);
 
-  const ctx = {state, commit, nav, setNav, go, sheet, setSheet, pre, setPre, now, toast, claim, checkIn, postStatus, react, createLobby, joinLobby, startSession, cancelSession, endEarly, shareSession,
+  const ctx = {state, commit, nav, setNav, go, sheet, setSheet, pre, setPre, now, toast, claim, checkIn, postStatus, react, createLobby, startSession, cancelSession, endEarly, shareSession, groupList,groupAction,groupBusy,groupError,
     addFriend, respondFriend, removeFriend, inviteFriend, resetAll, replayIntro, openCustomize, openFriend:id => setSheet({type:'friend', id}), openCrew:id => { setNav({tab:'crews', crew:id}); setSheet(null); }, openProfile:() => go('profile')};
 
   const screens = {home:Home, quests:Quests, hangout:Hangout, ranks:Ranks, crews:Crews, profile:Profile, settings:Settings};
@@ -1634,6 +1646,7 @@ function App(){
   return html`<${Ctx.Provider} value=${ctx}>
     ${!state.onboarded ? html`<${Onboarding} onDone=${finishIntro}/>` : html`<div className="app" key=${nav.tab + (nav.crew || '')}>${nav.crew ? html`<${CrewPage} id=${nav.crew}/>` : html`<${Screen}/>`}</div>`}
     ${state.onboarded && state.session && nav.tab !== 'hangout' && (state.session.phase === 'active' || state.session.phase === 'done') && html`<button className="livebar" onClick=${() => go('hangout')}><span className="dot"></span><div className="grow"><p style=${{fontSize:13}} className="muted">${state.session.phase === 'active' ? 'Session live' : 'Session complete'}</p></div>${state.session.phase === 'active' ? html`<b>${fmt(Math.max(0, state.session.mins * 60 - el))}</b>` : html`<b>Collect XP</b>`}<${Icon} name="chevron" size=${16}/></button>`}
+    ${state.onboarded && nav.tab!=='hangout' && !state.session && groupList.some(g=>g.status==='waiting'&&['invited','joined'].includes(g.my_status)) && html`<button className="livebar" onClick=${()=>go('hangout')}><span className="dot"></span><div className="grow"><b>${groupList.some(g=>g.status==='waiting'&&g.my_status==='invited')?'Group invitation':'Group lobby'}</b></div><${Icon} name="chevron" size=${16}/></button>`}
     ${state.onboarded && html`<${Navigation} tabs=${TABS} current=${nav.tab} live=${liveSess} go=${go}/>`}
     ${sheet && sheet.type === 'friend' && html`<${FriendSheet} id=${sheet.id}/>`}
     ${sheet && sheet.type === 'crew' && html`<${CrewSheet} id=${sheet.id}/>`}
