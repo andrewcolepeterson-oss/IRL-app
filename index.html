@@ -579,8 +579,8 @@ const ACH = [
    5. State changes (pure functions)
    ============================================================ */
 function mkPost(s, p){
-  const post = {id:uid(), ts:Date.now(), reacts:{}, ...p, pend:p.who === 'me'};
-  return {...s, feed:[post, ...s.feed].slice(0, 80)};
+  // Real activity is read from the server; no local posts.
+  return s;
 }
 function gainXP(s, xp){
   const before = lvlOf(s.me.total);
@@ -726,7 +726,7 @@ function fresh(){
  const s=seed(); Object.assign(s.me,{name:'',handle:'',total:0,weekXP:0,seasonXP:0,sessions:0,streak:0,lastSessionDay:null,week:[0,0,0,0,0,0,0],unlocked:{},pr:Object.fromEntries(Object.keys(s.me.pr).map(k=>[k,{v:0,ts:null}]))}); Object.assign(s,{friends:[],rivals:[],groups:[],checks:{},claimed:{},qhist:[],feed:[],history:[]}); Object.assign(s.wk,{sessions:0,mins:0,solo:0,longest:0,hangouts:{}}); s.settings.speed=1; return s;
 }
 function load(){
-  try{ const raw = localStorage.getItem(KEY); if(raw){ const p = JSON.parse(raw); if(p && p.v === 2) return normalize({...p,onboarded:false,session:p.session?.cloudId?p.session:null}); } }catch(e){}
+  try{ const raw = localStorage.getItem(KEY); if(raw){ const p = JSON.parse(raw); if(p && p.v === 2) return normalize({...p,feed:[],onboarded:false,session:p.session?.cloudId?p.session:null}); } }catch(e){}
   return fresh();
 }
 const elapsedOf = (ss, now) => Math.min(ss.mins * 60, Math.max(0, (now - ss.startRealTs) / 1000 * ss.speed));
@@ -931,8 +931,8 @@ function CheckinSheet({q}){
     <p className="muted" style=${{marginBottom:18}}>${last ? 'This one completes the quest and pays +' + q.xp + ' XP.' : 'Log each time. XP lands when you finish all ' + q.target + '.'}</p>
     <label className="label" htmlFor="ck-note">Add a note (optional)</label>
     <input id="ck-note" className="field" maxLength=${90} placeholder="What did you do?" value=${note} onChange=${e => setNote(e.target.value)}/>
-    <div className="between" style=${{margin:'18px 0 20px'}}><span>Share to feed</span><${Toggle} on=${share} label="Share to feed" onChange=${setShare}/></div>
-    <button className="cta violet" onClick=${() => checkIn(q, note.trim(), share)}>${last ? 'Complete quest' : 'Check in'}</button>
+    <p className="muted" style=${{margin:'18px 0 20px'}}>Quest notes stay local. Only completed sessions appear in the activity feed.</p>
+    <button className="cta violet" onClick=${() => checkIn(q, note.trim(), false)}>${last ? 'Complete quest' : 'Check in'}</button>
   <//>`;
 }
 
@@ -953,9 +953,9 @@ function Reward({r, onClose}){
    9. Feed
    ============================================================ */
 function Post({p}){
-  const {state, react, openFriend, openCrew} = useApp();
+  const {state, openFriend, openCrew} = useApp();
   const mine = p.who === 'me', f = mine ? null : state.friends.find(x => x.id === p.who);
-  if(!mine && !f) return null;
+  if(!mine && (!f || f.status !== 'friend')) return null;
   const g = p.group && state.groups.find(x => x.id === p.group);
   const verb = {session:'finished a session', quest:'completed a quest', ach:'unlocked an achievement', level:'leveled up', status:'posted'}[p.kind];
   const icon = p.kind === 'ach' ? p.icon : p.kind === 'quest' ? 'target' : p.kind === 'level' ? 'star' : 'phoneoff';
@@ -967,18 +967,14 @@ function Post({p}){
     </div>
     ${p.kind === 'status' ? html`<p className="quote">${p.text}</p>` : html`<div className=${'pcard' + (p.kind === 'level' ? ' lv' : '')}><div className="pi"><${Icon} name=${icon} size=${20}/></div><div className="grow"><b className="ellip" style=${{display:'block'}}>${p.title}</b><p className="muted ellip" style=${{fontSize:13}}>${p.sub}</p></div>${p.xp > 0 && html`<span className="xp">+${p.xp} XP</span>`}</div>`}
     ${p.note && html`<p className="note">“${p.note}”</p>`}
-    <div className="reacts">${REACTS.map(r => { const ids = p.reacts[r.k] || []; return html`<button key=${r.k} className="react" aria-pressed=${ids.includes('me')} aria-label=${r.k} onClick=${() => react(p.id, r.k)}><${Icon} name=${r.icon} size=${16}/>${ids.length > 0 && html`<span className="num">${ids.length}</span>`}</button>`; })}</div>
+
   </div>`;
 }
-function Composer({groupId}){
-  const {state, postStatus} = useApp();
-  const [t, setT] = useState('');
-  const [to, setTo] = useState(groupId || '');
-  const send = () => { if(!t.trim()) return; postStatus(t.trim(), to || undefined); setT(''); };
-  return html`<div className="stack" style=${{gap:10}}>
-    <div className="composer"><input id=${'composer-' + (groupId || 'all')} className="field" maxLength=${140} placeholder="Share what you are up to" value=${t} onChange=${e => setT(e.target.value)} onKeyDown=${e => e.key === 'Enter' && send()}/>
-      <button className="iconbtn" style=${{width:52, height:52, background:'var(--accent)', borderColor:'var(--accent)', color:'var(--on-accent)'}} aria-label="Post" disabled=${!t.trim()} onClick=${send}><${Icon} name="send" size=${20}/></button></div>
-    ${!groupId && state.groups.length > 0 && t.trim() && html`<div className="scroll-x"><button className="chip" aria-pressed=${to === ''} onClick=${() => setTo('')}>All friends</button>${state.groups.map(g => html`<button key=${g.id} className="chip" aria-pressed=${to === g.id} onClick=${() => setTo(g.id)}>${g.name}</button>`)}</div>`}
+function FeedSharing(){
+  const {feedSharing, feedBusy, setFeedSharing, refreshFeed} = useApp();
+  return html`<div className="card stack" style=${{gap:8}}>
+    <div className="between"><b>Share completed sessions</b>${feedSharing === null ? html`<button className="btn-sm" onClick=${refreshFeed}>Retry</button>` : html`<button className="btn-sm" aria-pressed=${feedSharing} disabled=${feedBusy} onClick=${()=>setFeedSharing(!feedSharing)}>${feedBusy?'Saving…':feedSharing?'On':'Off'}</button>`}</div>
+    <p className="muted" style=${{fontSize:12.5}}>When enabled, accepted friends can see your recent completed sessions, including past sessions, duration, XP and completion time. You can turn sharing off anytime. Your own sessions remain visible to you.</p>
   </div>`;
 }
 
@@ -998,7 +994,7 @@ function SeasonCard({compact}){
 }
 
 function Home(){
-  const {state, go, openCustomize} = useApp();
+  const {state, go, openCustomize, liveFeed, feedStatus, refreshFeed} = useApp();
   const [filter, setFilter] = useState('all'), [more, setMore] = useState(false);
   const me = state.me, lp = lvlProg(me.total), ql = questList(state);
   const rank = board(state, 'week').find(r => r.isMe).rank;
@@ -1009,8 +1005,8 @@ function Home(){
   const today = [...ql.daily].sort((a,b) => pri(a) - pri(b)).slice(0, 3);
   const h = new Date().getHours(), greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const crew = state.groups.find(g => g.id === filter);
-  const feedAll = state.feed.filter(p => (p.who === 'me' || state.friends.some(f => f.id === p.who)) && (!crew || inCrewFeed(crew, p)));
-  const feed = feedAll.slice(0, more ? 12 : 3);
+  const feedAll = liveFeed.filter(p => (p.who === 'me' || state.friends.some(f => f.id === p.who && f.status === 'friend')) && (!crew || inCrewFeed(crew, p)));
+  const feed = feedAll.slice(0, more ? 50 : 3);
   const ss = state.session, live = ss && (ss.phase === 'active' || ss.phase === 'lobby');
   const weekMin = state.wk.mins, goal = state.settings.goalMin;
   const S = {
@@ -1029,9 +1025,11 @@ function Home(){
     <//>`,
     season:() => html`<${SeasonCard} compact=${true}/>`,
     feed:() => html`<${Section} title="Feed">
-      <${Composer}/>
+      <${FeedSharing}/>
+      <p className="muted" style=${{fontSize:12.5}}>Completed sessions · You and friends who share</p>
+      ${feedStatus === 'error' && html`<div className="card empty"><p>Could not refresh activity.</p><button className="btn-sm" onClick=${refreshFeed}>Retry</button></div>`}
       ${state.groups.length > 0 && html`<div className="scroll-x"><button className="chip" aria-pressed=${filter === 'all'} onClick=${() => setFilter('all')}>Everyone</button>${state.groups.map(g => html`<button key=${g.id} className="chip" aria-pressed=${filter === g.id} onClick=${() => setFilter(g.id)}>${g.name}</button>`)}</div>`}
-      ${feed.length === 0 ? html`<div className="card empty"><p>Quiet in here. Post an update or finish a session.</p></div>` : html`<div className="stack">${feed.map(p => html`<${Post} key=${p.id} p=${p}/>`)}</div>`}
+      ${feed.length === 0 ? html`<div className="card empty"><p>${feedStatus === 'loading' ? 'Loading activity…' : feedStatus === 'error' ? 'Activity unavailable.' : 'No shared sessions yet. Complete a session to get started.'}</p></div>` : html`<div className="stack">${feed.map(p => html`<${Post} key=${p.id} p=${p}/>`)}</div>`}
       ${feedAll.length > 3 && html`<button className="btn btn-ghost" onClick=${() => setMore(!more)}>${more ? 'Show less' : 'Show more'}</button>`}
     <//>`
   };
@@ -1109,7 +1107,7 @@ function Active(){
   </div>`;
 }
 function Done(){
-  const {state, commit, go, shareSession} = useApp();
+  const {state, commit, go, feedSharing} = useApp();
   const r = state.session.result, moved = r.rankBefore - r.rankAfter;
   const n = useCountUp(r.total);
   const ready = readyKeys(state).length;
@@ -1124,7 +1122,8 @@ function Done(){
     ${r.ach.length > 0 && html`<${Section} title="Unlocked">${r.ach.map(id => { const a = ACH.find(x => x.id === id); return html`<div key=${id} className="pcard"><div className="pi"><${Icon} name=${a.icon} size=${20}/></div><div><b>${a.title}</b><p className="muted" style=${{fontSize:13}}>${a.desc}</p></div></div>`; })}<//>`}
     <div className="stack">
       ${ready > 0 && html`<button className="cta violet" onClick=${() => clear('quests')}>${ready} ${ready === 1 ? 'quest' : 'quests'} ready to claim</button>`}
-      ${r.shared ? html`<button className="cta ghost" disabled=${true}>Shared to feed</button>` : html`<button className="cta ghost" onClick=${shareSession}>Share to feed</button>`}
+      <button className="cta ghost" onClick=${()=>clear('home')}>View activity feed</button>
+      <p className="muted" style=${{fontSize:12.5,textAlign:'center'}}>${feedSharing===true?'Completed sessions are shared with accepted friends.':feedSharing===false?'This session is visible only to you in the feed.':'Check your sharing preference on Home.'}</p>
       <button className="cta ghost" onClick=${() => clear(null)}>Go again</button>
       <button className="link" style=${{textAlign:'center', padding:8}} onClick=${() => clear('ranks')}>See the leaderboard</button>
     </div>
@@ -1204,7 +1203,7 @@ function Crews(){
 const SUGGESTED = [{id:'theo',name:'Theo Alvarez',handle:'theoa'},{id:'zoe',name:'Zoe Park',handle:'zoep'},{id:'eli',name:'Eli Brooks',handle:'elib'},{id:'nina',name:'Nina Rossi',handle:'ninar'}];
 
 function CrewPage({id}){
-  const {state, setNav, setSheet, setPre, go, toast} = useApp();
+  const {state, setNav, setSheet, setPre, go, toast, liveFeed, feedStatus} = useApp();
   const [tab, setTab] = useState('feed'), [metric, setMetric] = useState('week');
   const g = state.groups.find(x => x.id === id);
   if(!g) return html`<div className="screen"><div className="card empty"><p>This crew no longer exists.</p><button className="cta violet sm" onClick=${() => setNav({tab:'crews', crew:null})}>Back</button></div></div>`;
@@ -1212,7 +1211,7 @@ function CrewPage({id}){
   const league = crewLeague(state, 'week'), r = league.find(x => x.id === id);
   const rows = board(state, metric, g.members);
   const ql = questList(state).crews.find(c => c.g.id === id);
-  const feed = state.feed.filter(p => inCrewFeed(g, p));
+  const feed = liveFeed.filter(p => inCrewFeed(g,p) && (p.who==='me'||state.friends.some(f=>f.id===p.who&&f.status==='friend')));
   const start = () => { if(state.session){ toast('Finish your current session first'); go('hangout'); return; } setPre(members.map(m => m.id)); go('hangout'); };
   const ready = ql ? ql.quests.filter(q => q.ready).length : 0;
   return html`<div className="screen">
@@ -1222,7 +1221,7 @@ function CrewPage({id}){
     <div className="stats"><div className="stat"><div className="v num">${num(r.xp)}</div><div className="k">XP this week</div></div><div className="stat"><div className="v num">${num(crewXP(state, g, 'season'))}</div><div className="k">Season XP</div></div><div className="stat"><div className="v num">#${r.rank}</div><div className="k">In the league</div></div></div>
     <button className="cta violet" onClick=${start}><${Icon} name="phoneoff" size=${22}/>Start a crew hangout</button>
     <${Seg} items=${[{k:'feed',label:'Feed'},{k:'board',label:'Board'},{k:'quests',label:'Quests',n:ready},{k:'members',label:'Members'}]} value=${tab} onChange=${setTab}/>
-    ${tab === 'feed' && html`<div className="sec"><${Composer} groupId=${id}/>${feed.length === 0 ? html`<div className="card empty"><p>No crew activity yet.</p></div>` : html`<div className="stack">${feed.slice(0,20).map(p => html`<${Post} key=${p.id} p=${p}/>`)}</div>`}</div>`}
+    ${tab === 'feed' && html`<div className="sec"><p className="muted">Shared activity from friends in this crew (not a separate crew feed).</p>${feed.length === 0 ? html`<div className="card empty"><p>${feedStatus==='loading'?'Loading activity…':feedStatus==='error'?'Activity unavailable.':'No shared activity yet.'}</p></div>` : html`<div className="stack">${feed.slice(0,20).map(p => html`<${Post} key=${p.id} p=${p}/>`)}</div>`}</div>`}
     ${tab === 'board' && html`<div className="sec"><${Seg} items=${[{k:'week',label:'This week'},{k:'season',label:'Season'}]} value=${metric} onChange=${setMetric}/>
       <div className="card tight">${rows.map(x => html`<div key=${x.id} className=${'row' + (x.isMe ? ' me' : '')}><span className="rank">${x.rank}</span><${Avatar} name=${x.name} photo=${x.photo} me=${x.isMe}/><div className="grow"><p className="ellip"><b>${x.isMe ? 'You' : x.name}</b></p><p className="muted" style=${{fontSize:12.5}}>Level ${x.level}</p></div><div className="pts">${num(x.xp)}</div></div>`)}</div></div>`}
     ${tab === 'quests' && ql && html`<div className="card tight">${ql.quests.map(q => html`<${QuestRow} key=${q.key} q=${q}/>`)}</div>`}
@@ -1398,9 +1397,9 @@ function Settings(){
       <div><label className="label" htmlFor="set-name">Display name</label><input id="set-name" className="field" maxLength=${28} value=${state.me.name} onChange=${e => commit(s => ({...s, me:{...s.me, name:e.target.value}}))}/></div>
       <div><label className="label" htmlFor="set-handle">Username</label><input id="set-handle" className="field" maxLength=${20} autoCapitalize="none" value=${state.me.handle} onChange=${e => commit(s => ({...s, me:{...s.me, handle:e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, '')}}))}/></div></div>`;
   else if(page === 'alerts') body = html`<div className="pg"><div className="card tight">
-      <${SRow} label="Tell me when friends react"><${Toggle} on=${st.notif.react} label="Reaction alerts" onChange=${v => setN('react', v)}/><//>
+      <p className="muted" style=${{padding:12}}>Reaction alerts are not available yet.</p>
       <${SRow} label="Tell me when a quest is ready"><${Toggle} on=${st.notif.quests} label="Quest alerts" onChange=${v => setN('quests', v)}/><//>
-      <${SRow} label="Post sessions, quests and levels to my feed"><${Toggle} on=${st.autoShare} label="Auto share" onChange=${v => setTop('autoShare', v)}/><//></div></div>`;
+      </div><${FeedSharing}/></div>`;
   else if(page === 'game') body = html`<div className="pg">
       <div><span className="label">Weekly phone-free goal</span><div className="chips">${[[180,'3 h'],[240,'4 h'],[360,'6 h']].map(([m,l]) => html`<button key=${m} className="chip" aria-pressed=${st.goalMin === m} onClick=${() => setTop('goalMin', m)}>${l}</button>`)}</div></div>
       <div><span className="label">Prototype session speed</span><${Seg} items=${[{k:'60',label:'Demo (1 min = 1 sec)'},{k:'1',label:'Real time'}]} value=${String(st.speed)} onChange=${v => setTop('speed', Number(v))}/></div></div>`;
@@ -1493,7 +1492,7 @@ function App(){
   const msgT = useRef(null), outRef = useRef(0);
 
   useEffect(() => { applyLook(state.settings.look); if(state.settings.look.theme !== 'auto') return; let mq; try{ mq = matchMedia('(prefers-color-scheme: light)'); }catch(e){ return; } const f = () => applyLook(stRef.current.settings.look); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, [state.settings.look]);
-  useEffect(() => { try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }, [state]);
+  useEffect(() => { try{ localStorage.setItem(KEY, JSON.stringify({...state,feed:[]})); }catch(e){} }, [state]);
   const toast = useCallback(m => { setMsg(m); clearTimeout(msgT.current); msgT.current = setTimeout(() => setMsg(null), 2400); }, []);
   const go = tab => { setNav({tab, crew:null, page:null}); setSheet(null); };
   const openCustomize = () => { setNav({tab:'settings', crew:null, page:'customize'}); setSheet(null); };
@@ -1501,6 +1500,46 @@ function App(){
 
   useEffect(() => { const t = setInterval(() => { setNow(Date.now()); commit(s => s); }, running ? 250 : 30000); return () => clearInterval(t); }, [running]);
   useEffect(() => { window.scrollTo(0, 0); }, [nav.tab, nav.crew]);
+
+  /* Real, account-scoped activity feed */
+  const [feedData,setFeedData]=useState({id:null,rows:[],status:'loading',sharing:null});
+  const [feedBusy,setFeedBusy]=useState(false);
+  const feedRequest=useRef(0),feedWrite=useRef(false),feedTimerBusy=useRef(false);
+  const feedSharing=state.onboarded&&feedData.id===state.accountId?feedData.sharing:null;
+  const feedStatus=state.onboarded&&feedData.id===state.accountId?feedData.status:'loading';
+  const liveFeed=state.onboarded&&feedData.id===state.accountId&&feedStatus==='ready'?feedData.rows:[];
+  const refreshFeed=async()=>{
+    const id=stRef.current.accountId;
+    if(!id||!stRef.current.onboarded||feedWrite.current||feedTimerBusy.current)return;
+    const request=++feedRequest.current;feedTimerBusy.current=true;
+    try{
+      const c=window.irlSupabase;
+      const [activity,pref]=await Promise.all([c.rpc('irl_activity_feed'),c.rpc('irl_feed_sharing')]);
+      if(activity.error)throw activity.error;if(pref.error)throw pref.error;
+      if(request!==feedRequest.current||stRef.current.accountId!==id||!stRef.current.onboarded)return;
+      const rows=(activity.data||[]).map(x=>({id:x.session_id,who:x.user_id===id?'me':x.user_id,kind:'session',title:x.minutes+' min '+(x.session_type==='group'?'group session':'solo session'),sub:x.session_type==='group'?'Group session':'Solo session',xp:x.xp,ts:Date.parse(x.completed_at),reacts:{}}));
+      setFeedData({id,rows,status:'ready',sharing:pref.data===true});
+    }catch(e){if(request===feedRequest.current&&stRef.current.accountId===id&&stRef.current.onboarded)setFeedData(old=>({id,rows:[],status:'error',sharing:old.id===id?old.sharing:null}));console.error('Feed sync',e);}
+    finally{feedTimerBusy.current=false;}
+  };
+  const setFeedSharing=async enabled=>{
+    const id=stRef.current.accountId;
+    if(!id||!stRef.current.onboarded||feedWrite.current)return;
+    feedWrite.current=true;feedRequest.current++;setFeedBusy(true);
+    try{
+      const r=await window.irlSupabase.rpc('irl_set_feed_sharing',{p_enabled:enabled});if(r.error)throw r.error;
+      if(stRef.current.accountId===id&&stRef.current.onboarded){setFeedData(old=>({id,rows:old.id===id?old.rows:[],status:old.id===id?old.status:'loading',sharing:r.data===true}));toast(enabled?'Sharing enabled':'Sharing disabled');}
+    }catch(e){if(stRef.current.accountId===id)toast(e.message||'Could not change sharing');}
+    finally{feedWrite.current=false;setFeedBusy(false);refreshFeed();}
+  };
+  useEffect(()=>{
+    feedRequest.current++;
+    setFeedData({id:state.accountId,rows:[],status:'loading',sharing:null});
+    if(!state.onboarded||!state.accountId)return;
+    refreshFeed();const t=setInterval(refreshFeed,10000);
+    return()=>{clearInterval(t);feedRequest.current++;};
+  },[state.onboarded,state.accountId]);
+  useEffect(()=>{if(state.onboarded&&nav.tab==='home')refreshFeed();},[state.onboarded,state.accountId,nav.tab]);
 
   /* Real multiplayer and secure solo sessions */
   const saving=useRef(false), groupEpoch=useRef(0), pollBusy=useRef(false), retryAt=useRef(0);
@@ -1559,7 +1598,7 @@ function App(){
     try{const r=await window.irlSupabase.rpc('irl_finish_secure',{p_id:x.cloudId,p_cancel:false});if(r.error)throw r.error;
       if(stRef.current.accountId!==old.accountId||stRef.current.session?.cloudId!==x.cloudId)return;
       const v=r.data;if(!v.completed){commit(s=>({...s,session:null}));return;}
-      commit(s=>finishSession(s,v.xp));await syncSessions(old.accountId);await refreshFriends();
+      commit(s=>finishSession(s,v.xp));await syncSessions(old.accountId);await refreshFriends();refreshFeed();
     }catch(e){retryAt.current=Date.now()+3000;toast('Session sync failed: '+e.message);}finally{endSave();refreshGroups();}
   };
   const shareSession = () => commit(s => { const r = s.session && s.session.result; if(!r || r.shared) return s;
@@ -1582,8 +1621,7 @@ function App(){
       const a = checkAch(st); fresh = a.fresh; return a.s; });
     if(fresh.length) toast('Achievement unlocked: ' + ACH.find(a => a.id === fresh[0]).title);
   };
-  // The feed is still local; never simulate reactions from real accounts.
-  useEffect(()=>{if(state.feed.some(p=>p.pend))commit(s=>({...s,feed:s.feed.map(p=>p.pend?{...p,pend:false}:p)}));},[state.feed]);
+  // The live feed is loaded separately and is never written to local storage.
 
   const syncSessions = async id => {
     const r=await window.irlSupabase.from('irl_secure_sessions').select('id,target_minutes,xp,ended_at,group_id').eq('user_id',id).eq('completed',true).order('ended_at',{ascending:false}); if(r.error)throw r.error;
@@ -1616,8 +1654,8 @@ function App(){
       await refreshFriends();toast('Friend request sent');return true;
     }catch(e){toast(e.code==='23505'?'A request already exists':e.message);return false;}
   };
-  const respondFriend=async(f,accept)=>{try{const c=window.irlSupabase;const q=c.from('irl_friend_requests');const r=await (accept?q.update({status:'accepted'}):q.delete()).eq('sender',f.sender).eq('recipient',f.recipient);if(r.error)throw r.error;await refreshFriends();toast(accept?'Friend request accepted':'Request declined');}catch(e){toast(e.message);}};
-  const removeFriend=async f=>{try{const r=await window.irlSupabase.from('irl_friend_requests').delete().eq('sender',f.sender).eq('recipient',f.recipient);if(r.error)throw r.error;await refreshFriends();setSheet(null);toast('Friend removed');}catch(e){toast(e.message);}};
+  const respondFriend=async(f,accept)=>{try{const c=window.irlSupabase;const q=c.from('irl_friend_requests');const r=await (accept?q.update({status:'accepted'}):q.delete()).eq('sender',f.sender).eq('recipient',f.recipient);if(r.error)throw r.error;await refreshFriends();refreshFeed();toast(accept?'Friend request accepted':'Request declined');}catch(e){toast(e.message);}};
+  const removeFriend=async f=>{try{const r=await window.irlSupabase.from('irl_friend_requests').delete().eq('sender',f.sender).eq('recipient',f.recipient);if(r.error)throw r.error;await refreshFriends();refreshFeed();setSheet(null);toast('Friend removed');}catch(e){toast(e.message);}};
   const inviteFriend = id => { setSheet(null); if(stRef.current.session){ toast('Finish your current session first'); go('hangout'); return; } setPre([id]); go('hangout'); const f = stRef.current.friends.find(x => x.id === id); if(f) toast('Inviting ' + first(f.name)); };
   const resetAll = () => { window.irlSupabase?.auth.signOut(); try{ localStorage.removeItem(KEY); }catch(e){} const s = fresh(); stRef.current = s; setRaw(s); setNav({tab:'home', crew:null}); toast('Prototype reset'); };
   const replayIntro = async () => { await window.irlSupabase?.auth.signOut();groupEpoch.current++;setGroupData({id:null,list:[],error:false});commit(s=>({...s,onboarded:false,session:null})); };
@@ -1632,7 +1670,7 @@ function App(){
   };
   useEffect(()=>{const c=window.irlSupabase;if(!c){commit(s=>({...s,onboarded:false}));return;} c.auth.getSession().then(({data})=>{if(data.session) finishIntro(data.session.user).catch(e=>{commit(s=>({...s,onboarded:false}));toast(e.message);});else commit(s=>({...s,onboarded:false}));});},[]);
 
-  const ctx = {state, commit, nav, setNav, go, sheet, setSheet, pre, setPre, now, toast, claim, checkIn, postStatus, react, createLobby, startSession, cancelSession, endEarly, shareSession, groupList,groupAction,groupBusy,groupError,
+  const ctx = {state, commit, nav, setNav, go, sheet, setSheet, pre, setPre, now, toast, claim, checkIn, postStatus, react, createLobby, startSession, cancelSession, endEarly, shareSession, groupList,groupAction,groupBusy,groupError,liveFeed,feedStatus,feedSharing,feedBusy,setFeedSharing,refreshFeed,
     addFriend, respondFriend, removeFriend, inviteFriend, resetAll, replayIntro, openCustomize, openFriend:id => setSheet({type:'friend', id}), openCrew:id => { setNav({tab:'crews', crew:id}); setSheet(null); }, openProfile:() => go('profile')};
 
   const screens = {home:Home, quests:Quests, hangout:Hangout, ranks:Ranks, crews:Crews, profile:Profile, settings:Settings};
