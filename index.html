@@ -411,6 +411,22 @@ button.card{width:100%;display:block}
   .lay{gap:6px;flex-wrap:wrap}
   .lay>.grow{flex-basis:100%}
 }
+
+/* IRL 2.0 visual direction */
+:root[data-look="light"]{--bg:#F4F4EF;--surface:#FFF;--surface-2:#EBEEE7;--surface-3:#DFE5DC;--line:#DDE2DA;--fg:#26322B;--muted:#59685F;--bar:rgba(244,244,239,.97);--overlay:rgba(244,244,239,.98)}
+:root:not([data-look="light"]){--bg:#18201E;--surface:#232D29;--surface-2:#2D3A35;--surface-3:#38463F;--line:#3C4941;--fg:#F0F3EF;--muted:#A8B6AD;--bar:rgba(24,32,30,.97)}
+.card.hero{background-image:none}
+.cta,.play-btn{clip-path:none;border-radius:var(--r-md)}
+.play{filter:none}.play-btn{margin-top:0;width:56px;height:56px;border-radius:50%}
+h1 em{font-style:normal}.card{box-shadow:none}
+.irl-wordmark{font:700 31px/1 var(--font-body);letter-spacing:-.08em;color:var(--fg)}
+.irl-week{font:700 37px/1.1 var(--font-body);letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.irl-dial{width:min(100%,280px);margin:0 auto;display:block;touch-action:none}
+.irl-range{width:100%;accent-color:var(--accent)}
+.irl-duration{display:flex;align-items:center;justify-content:center;gap:16px}
+.irl-duration input{width:94px;text-align:center;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg)}
+.irl-note{font-size:13px;color:var(--muted);line-height:1.5}
+.irl-circles button{width:100%;text-align:left}
 </style>
 
 <div id="root"></div>
@@ -430,6 +446,8 @@ const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAWgAAABpCAAAAAAypeYY
 const POINTS = {perMinute:1, completion:10, perFriend:5, streakMin:3, streakPts:15, friendShare:.8,
   tiers:[{min:60,pts:40,label:'Deep focus bonus'},{min:25,pts:15,label:'Long session bonus'}]};
 const DURATIONS = [15,25,45,60];
+// Enable only after the reviewed duration migration is installed and tested.
+const IRL_CUSTOM_DURATION_READY = false;
 const TITLES = ['Rookie','Regular','Contender','Challenger','Veteran','Legend'];
 const TIERS = [{k:'Bronze',xp:400},{k:'Silver',xp:1000},{k:'Gold',xp:2000},{k:'Legend',xp:3500}];
 const TONES = {violet:{bg:'var(--accent)',fg:'var(--on-accent)'},white:{bg:'#F5F5F7',fg:'#0A0A0B'},ink:{bg:'#2A2A31',fg:'#F5F5F7'},lilac:{bg:'#33295F',fg:'#C9BCFF'}};
@@ -441,7 +459,7 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 /* ============================================================
    2. Helpers
    ============================================================ */
-const KEY = 'irl-account-v3';
+const KEY = 'irl-2-preview-v1';
 const DAY = 86400000, MIN = 60000;
 const pad = n => String(n).padStart(2,'0');
 const dayKey = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
@@ -657,10 +675,10 @@ const inCrewFeed = (g, p) => p.group === g.id || (!p.group && (p.who === 'me' ||
 /* ============================================================
    6. Seed data, rollover, persistence
    ============================================================ */
-const DEF_LOOK = {theme:'dark', accent:'#8B6CFF', density:'roomy', type:'sport', corners:'soft', motion:true, stats:false, labels:true};
+const DEF_LOOK = {theme:'light', accent:'#486653', density:'roomy', type:'clean', corners:'round', motion:true, stats:true, labels:true};
 const HOME_KEYS = ['status','start','quests','feed','season'];
 const TAB_KEYS = ['home','quests','ranks','crews'];
-const DEF_HOME = {order:['status','start','quests','feed','season'], hidden:{season:true}};
+const DEF_HOME = {order:['status','start','feed','quests','season'], hidden:{season:true,quests:true}};
 function fixSettings(s){
   const st = s.settings; let ch = false, look = st.look, home = st.home, tabs = st.tabs;
   if(!look){ look = {...DEF_LOOK}; ch = true; }
@@ -859,7 +877,7 @@ function Navigation({tabs, current, live, go}){
       <div className="mobile-nav-links" id="mobile-navigation" hidden=${!open}>
         ${tabs.filter(t => t.k !== 'hangout').map(t => html`<button key=${t.k} aria-current=${current === t.k ? 'page' : undefined} onClick=${() => { choose(t.k); toggleRef.current?.focus(); }}><${Icon} name=${t.icon}/><span>${t.label}</span>${t.n > 0 && html`<span className="pill">${t.n}</span>`}</button>`)}
       </div>
-      <button className=${'mobile-nav-play' + (live ? ' live' : '')} aria-current=${current === 'hangout' ? 'page' : undefined} onClick=${() => choose('hangout')}><${Icon} name="phoneoff"/><span>${live ? 'Resume' : 'Play'}</span></button>
+      <button className=${'mobile-nav-play' + (live ? ' live' : '')} aria-current=${current === 'hangout' ? 'page' : undefined} onClick=${() => choose('hangout')}><${Icon} name="phoneoff"/><span>${live ? 'Resume' : 'Session'}</span></button>
     </nav>
   <//>`;
 }
@@ -911,7 +929,7 @@ function Quests(){
       <${Section} title="This week" right=${html`<span className="muted" style=${{fontSize:13}}>Resets in ${untilWeek()}</span>`}><div className="card tight">${ql.weekly.map(q => html`<${QuestRow} key=${q.key} q=${q}/>`)}</div><//>
       <${Section} title="Individual"><div className="card tight">${ql.solo.map(q => html`<${QuestRow} key=${q.key} q=${q}/>`)}</div><//>
     </div>`}
-    ${tab === 'crew' && (ql.crews.length === 0 ? html`<div className="card empty"><p>Crew quests need a crew. Create one and the whole group earns together.</p><button className="cta violet sm" onClick=${() => setSheet({type:'crew'})}>Create a crew</button></div>` :
+    ${tab === 'crew' && (ql.crews.length === 0 ? html`<div className="card empty"><p>Crew quests need a crew. Create one and the whole group earns together.</p><button className="cta violet sm" onClick=${() => setSheet({type:'crew'})}>Create a circle</button></div>` :
       html`<div className="sec">${ql.crews.map(c => html`<${Section} key=${c.g.id} title=${c.g.name} right=${html`<button className="link" onClick=${() => openCrew(c.g.id)}>Open crew</button>`}><div className="card tight">${c.quests.map(q => html`<${QuestRow} key=${q.key} q=${q}/>`)}</div><//>`)}</div>`)}
     ${tab === 'history' && html`<${Section} title="Completed" right=${html`<span className="muted" style=${{fontSize:13}}>${state.qhist.length} quests, ${num(state.qhist.reduce((a,h) => a + h.xp, 0))} XP</span>`}>
       ${state.qhist.length === 0 ? html`<div className="card empty"><p>Nothing yet. Finish a quest and it lands here.</p></div>` :
@@ -1010,13 +1028,13 @@ function Home(){
   const ss = state.session, live = ss && (ss.phase === 'active' || ss.phase === 'lobby');
   const weekMin = state.wk.mins, goal = state.settings.goalMin;
   const S = {
-    status:() => html`<div className="card hero stack" style=${{gap:16}}>
-      <div className="hero-top"><div className="lvl"><small>LV</small><b>${lp.l}</b></div><div className="grow"><p className="eyebrow">${titleOf(lp.l)}</p><p className="hero-name ellip">${me.name}</p></div><span className="pill">#${rank}</span></div>
-      <div className="stack" style=${{gap:8}}><div className="between"><span className="xp-num num">${num(me.total)} XP</span><span className="muted" style=${{fontSize:13}}>${lp.toNext} to level ${lp.l + 1}</span></div><div className="xpbar"><i style=${{width:Math.round(lp.pct * 100) + '%'}}></i></div></div>
-      ${L.stats && html`<div className="hero-stats">
-        <div className="hs"><b className="num">${me.weekXP}</b><span>XP this week</span></div>
-        <div className="hs"><b className="num">${liveStreak(me)}</b><span>Day streak</span></div>
-        <div className="hs"><b className="num">${Math.min(100, Math.round(weekMin / goal * 100))}%</b><span>Weekly goal</span></div></div>`}
+    status:() => html`<div className="card stack" style=${{gap:16}}>
+      <div className="between"><span className="eyebrow">Your week in real life</span><button className="link" onClick=${()=>go("profile")}>View stats</button></div>
+      <div className="irl-week">${Math.floor(weekMin/60)}h ${weekMin%60}m</div>
+      <${WeekBars} week=${me.week}/>
+      ${L.stats && html`<div className="hero-stats"><div className="hs"><b>${num(me.weekXP)}</b><span>XP this week</span></div><div className="hs"><b>${state.wk.sessions}</b><span>Sessions</span></div><div className="hs"><b>${liveStreak(me)}</b><span>Day streak</span></div></div>`}
+      <div className="between"><span className="muted">Weekly goal</span><b>${Math.min(100,Math.round(weekMin/Math.max(1,goal)*100))}%</b></div>
+      <div className="xpbar"><i style=${{width:Math.min(100,Math.round(weekMin/Math.max(1,goal)*100))+"%"}}></i></div>
     </div>`,
     start:() => html`<button className="cta violet" onClick=${() => go('hangout')}><${Icon} name="phoneoff" size=${22}/>${live ? 'Back to your session' : 'Start a session'}</button>`,
     quests:() => html`<${Section} title="Today" right=${html`<button className="link" onClick=${() => go('quests')}>${done}/${ql.daily.length} done</button>`}>
@@ -1024,7 +1042,7 @@ function Home(){
       <div className="card tight">${today.map(q => html`<${QuestRow} key=${q.key} q=${q} compact=${true}/>`)}</div>
     <//>`,
     season:() => html`<${SeasonCard} compact=${true}/>`,
-    feed:() => html`<${Section} title="Feed">
+    feed:() => html`<${Section} title="Recent activity">
       <${FeedSharing}/>
       <p className="muted" style=${{fontSize:12.5}}>Completed sessions · You and friends who share</p>
       ${feedStatus === 'error' && html`<div className="card empty"><p>Could not refresh activity.</p><button className="btn-sm" onClick=${refreshFeed}>Retry</button></div>`}
@@ -1034,9 +1052,9 @@ function Home(){
     <//>`
   };
   return html`<div className="screen">
-    <div className="between"><img className="logo" src=${LOGO} alt="IRL"/><${MeBtn}/></div>
-    <div><p className="eyebrow">${greet}, ${first(me.name)}</p><h1 className="h1-sm">Your life is the <em>game.</em></h1></div>
-    ${H.order.filter(k => !H.hidden[k] && S[k]).map(k => html`<div key=${k}>${S[k]()}</div>`)}
+    <div className="between"><span className="irl-wordmark" aria-label="IRL">irl.</span><${MeBtn}/></div>
+    <div><p className="eyebrow">${greet}, ${first(me.name)}</p><h1 className="h1-sm">Life happens <em>offline.</em></h1></div>
+    ${H.order.filter(k => !H.hidden[k] && S[k]).map(k => html`<div key=${k}>${S[k]()}${k==="start"&&html`<div className="sec" style=${{marginTop:20}}><div className="sec-h"><h2>Your circles</h2><button className="link" onClick=${()=>go("crews")}>View all</button></div><button className="card between" onClick=${()=>go("crews")}><div className="grow"><b>${state.groups.length?state.groups.length+" saved circle"+(state.groups.length===1?"":"s"):"Make time together"}</b><p className="muted">${state.groups.length?"Saved on this device":"Invite accepted friends to a hangout"}</p></div><${Icon} name="chevron" size=${18}/></button></div>`}</div>`)}
     <button className="link" style=${{textAlign:'center', padding:8}} onClick=${openCustomize}>Customize this screen</button>
   </div>`;
 }
@@ -1070,6 +1088,27 @@ function GroupPanel(){
     ${recent.length>0&&html`<${Section} title="Recent group sessions">${recent.map(g=>html`<div key=${g.id} className="card stack"><div className="between"><b>${g.target_minutes} min hangout</b><span className="pill">${g.status==='active'?'Still running':g.status}</span></div><p className="muted">Your result: ${g.my_status==='completed'?'+'+(g.members.find(m=>m.user_id===state.accountId)?.xp||0)+' XP':g.my_status}</p></div>`)}<//>`}
   </div>`;
 }
+function DurationDial({mins,setMins}){
+  const update=v=>setMins(Math.max(1,Math.min(180,Math.round(Number(v)||1))));
+  const choose=e=>{const b=e.currentTarget.getBoundingClientRect();const x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;const a=(Math.atan2(x,-y)+2*Math.PI)%(2*Math.PI);const n=Math.round(a/(2*Math.PI)*180);update(n===0?(mins>90?180:1):n);};
+  const h=Math.floor(mins/60),m=mins%60,angle=mins/180*2*Math.PI,c=2*Math.PI*96;
+  return html`<div className="card stack">
+    <div className="eyebrow" style=${{textAlign:"center"}}>Session duration</div>
+    <svg className="irl-dial" viewBox="0 0 260 260" aria-hidden="true" onPointerDown=${e=>{e.currentTarget.setPointerCapture(e.pointerId);choose(e);}} onPointerMove=${e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))choose(e);}}>
+      <circle cx="130" cy="130" r="111" fill="var(--surface-2)"/>
+      ${Array.from({length:60},(_,i)=>{const a=i*Math.PI/30;return html`<line key=${i} x1=${130+Math.sin(a)*115} y1=${130-Math.cos(a)*115} x2=${130+Math.sin(a)*(i%5===0?104:110)} y2=${130-Math.cos(a)*(i%5===0?104:110)} stroke="var(--muted)" strokeWidth=${i%5===0?2:1}/>`;})}
+      <circle cx="130" cy="130" r="96" fill="none" stroke="var(--surface-3)" strokeWidth="9"/>
+      <circle cx="130" cy="130" r="96" fill="none" stroke="var(--accent)" strokeWidth="9" strokeLinecap="round" strokeDasharray=${c} strokeDashoffset=${c*(1-mins/180)} transform="rotate(-90 130 130)"/>
+      <circle cx=${130+Math.sin(angle)*96} cy=${130-Math.cos(angle)*96} r="9" fill="var(--accent)" stroke="var(--surface)" strokeWidth="3"/>
+      <text x="130" y="128" textAnchor="middle" fill="var(--fg)" fontSize="30" fontWeight="700">${h}h ${String(m).padStart(2,"0")}m</text>
+      <text x="130" y="151" textAnchor="middle" fill="var(--muted)" fontSize="12">Drag to choose</text>
+    </svg>
+    <input className="irl-range" type="range" min="1" max="180" step="1" aria-label="Session duration in minutes" value=${mins} onChange=${e=>update(e.target.value)}/>
+    <div className="between irl-note"><span>1 minute</span><span>3 hours</span></div>
+    <div className="irl-duration"><button className="btn-sm" aria-label="Subtract five minutes" onClick=${()=>update(mins-5)}>−5</button><label><input type="number" min="1" max="180" value=${mins} aria-label="Minutes" onChange=${e=>update(e.target.value)}/> min</label><button className="btn-sm" aria-label="Add five minutes" onClick=${()=>update(mins+5)}>+5</button></div>
+    ${!IRL_CUSTOM_DURATION_READY&&!DURATIONS.includes(mins)&&html`<p className="irl-note" role="status">Preview: this duration can be selected, but starting it requires the server duration update. Currently supported: 15, 25, 45, 60 minutes.</p>`}
+  </div>`;
+}
 function Idle(){
   const {state,createLobby,pre,setPre,toast,groupBusy}=useApp();
   const friends=state.friends.filter(f=>f.status==='friend');
@@ -1082,10 +1121,10 @@ function Idle(){
     <${Head} eyebrow="Hangout" title=${html`Phones down. <em>Together.</em>`} sub="Finish the timer to earn XP. Phone-use detection is not available on the web yet."/>
     <${GroupPanel}/>
     <div className="stack" style=${{gap:18}}>
-      <div><span className="label">How long</span><div className="chips">${DURATIONS.map(d=>html`<button key=${d} className="chip" aria-pressed=${mins===d} onClick=${()=>setMins(d)}>${d} min</button>`)}</div></div>
+      <${DurationDial} mins=${mins} setMins=${setMins}/>
       <div><span className="label">Invite friends (optional)</span><div className="chips">${friends.map(f=>html`<button key=${f.id} className="chip" aria-pressed=${selected.includes(f.id)} onClick=${()=>toggle(f.id)}>${first(f.name)}</button>`)}</div>${!friends.length&&html`<p className="muted">Add and accept a friend to start a group session.</p>`}</div>
       <div className="card between"><span className="muted">XP per completed session</span><span className="xp-num num">${mins+10}</span></div>
-      <button className="cta violet" disabled=${groupBusy} onClick=${()=>createLobby(mins,selected)}>${selected.length?'Open group lobby':'Prepare solo session'}</button>
+      <button className="cta violet" disabled=${groupBusy||(!IRL_CUSTOM_DURATION_READY&&!DURATIONS.includes(mins))} onClick=${()=>createLobby(mins,selected)}>${selected.length?'Open group lobby':'Prepare solo session'}</button>
     </div>
   </div>`;
 }
@@ -1181,10 +1220,10 @@ function Crews(){
     if(await addFriend(h)) setHandle('');
   };
   return html`<div className="screen">
-    <${Head} eyebrow="Social" title="Crews"/>
-    <${Seg} items=${[{k:'crews',label:'Crews'},{k:'friends',label:'Friends'}]} value=${mode} onChange=${setMode}/>
+    <${Head} eyebrow="Social" title="Circles"/>
+    <${Seg} items=${[{k:'crews',label:'Circles'},{k:'friends',label:'Friends'}]} value=${mode} onChange=${setMode}/>
     ${mode === 'crews' ? html`<div className="sec">
-        ${state.groups.length === 0 && html`<div className="card empty"><p>A crew is your regular group. It gets its own board, feed and quests.</p></div>`}
+        ${state.groups.length === 0 && html`<div className="card empty"><p>Circles are saved on this device in this preview. Shared membership and private albums are not enabled yet.</p></div>`}
         ${state.groups.map(g => { const r = league.find(x => x.id === g.id), mem = g.members.map(id => state.friends.find(f => f.id === id)).filter(Boolean);
           return html`<button key=${g.id} className="card stack" style=${{gap:14}} onClick=${() => openCrew(g.id)}>
             <div className="between"><${CrewMark} g=${g} size=${56}/><div className="grow"><p className="hero-name ellip" style=${{fontSize:26}}>${g.name}</p><p className="muted" style=${{fontSize:13}}>${mem.length + 1} members · League #${r.rank}</p></div><${Icon} name="chevron" size=${18}/></div>
@@ -1319,8 +1358,12 @@ function MenuRow({title, sub, right, onClick}){
 }
 
 /* ---- Customize ---- */
-const ACCENTS = [['#8B6CFF','Violet'],['#4C8DFF','Blue'],['#FF6B5E','Coral'],['#2FD6A0','Mint'],['#FFB020','Amber'],['#FF4FA3','Pink']];
+const ACCENTS = [['#486653','Forest'],['#54778B','Coastal'],['#997C61','Sand'],['#91ACA4','Sage'],['#8B6CFF','Violet'],['#4C8DFF','Blue'],['#FF6B5E','Coral'],['#2FD6A0','Mint'],['#FFB020','Amber'],['#FF4FA3','Pink']];
 const LOOKS = [
+  {k:'forest',name:'Forest',look:{theme:'light',accent:'#486653',type:'clean',corners:'round'}},
+  {k:'coastal',name:'Coastal',look:{theme:'light',accent:'#54778B',type:'clean',corners:'round'}},
+  {k:'sand',name:'Sand',look:{theme:'light',accent:'#997C61',type:'clean',corners:'round'}},
+  {k:'evening',name:'Evening',look:{theme:'dark',accent:'#91ACA4',type:'clean',corners:'round'}},
   {k:'midnight', name:'Midnight', look:{theme:'dark', accent:'#8B6CFF', type:'sport', corners:'soft'}},
   {k:'daylight', name:'Daylight', look:{theme:'light', accent:'#4C8DFF', type:'clean', corners:'round'}},
   {k:'ember', name:'Ember', look:{theme:'dark', accent:'#FF6B5E', type:'sport', corners:'sharp'}},
@@ -1328,7 +1371,7 @@ const LOOKS = [
   {k:'noir', name:'Noir', look:{theme:'dark', accent:'#F5F5F7', type:'clean', corners:'soft'}}
 ];
 const HOME_LABELS = {status:'Level card', start:'Start button', quests:'Today’s quests', season:'Season progress', feed:'Feed'};
-const TAB_LABELS = {home:'Home', quests:'Quests', ranks:'Ranks', crews:'Crews'};
+const TAB_LABELS = {home:'Home', quests:'Quests', ranks:'Ranks', crews:'Circles'};
 const moveKey = (arr, k, d) => { const i = arr.indexOf(k), j = i + d; if(i < 0 || j < 0 || j >= arr.length) return arr; const a = [...arr]; [a[i], a[j]] = [a[j], a[i]]; return a; };
 const CORNER_PX = {sharp:[4,3], soft:[16,12], round:[24,18]};
 
@@ -1575,6 +1618,7 @@ function App(){
     catch(e){toast(e.message||'Group request failed');}finally{endSave();refreshGroups();}
   };
   const createLobby=(mins,ids)=>{
+    if(!Number.isInteger(mins)||mins<1||mins>180||(!IRL_CUSTOM_DURATION_READY&&!DURATIONS.includes(mins))){toast("This duration is not supported by the server yet.");return;}
     if(saving.current||stRef.current.session)return;
     if(ids.length){groupAction('irl_group_create',{p_minutes:mins,p_friends:ids},'Group lobby created');return;}
     const t=Date.now();commit(s=>({...s,session:{phase:'lobby',mins,host:'me',createdAt:t,invited:[]}}));setNow(t);
@@ -1677,9 +1721,9 @@ function App(){
   const Screen = screens[nav.tab] || Home;
   const readyN = readyKeys(state).length, liveSess = state.session && state.session.phase === 'active';
   const el = liveSess ? elapsedOf(state.session, now) : 0;
-  const TT = state.settings.tabs, TD = {home:{label:'Home', icon:'home'}, quests:{label:'Quests', icon:'target', n:readyN}, ranks:{label:'Ranks', icon:'trophy'}, crews:{label:'Crews', icon:'hangout'}};
+  const TT = state.settings.tabs, TD = {home:{label:'Home', icon:'home'}, quests:{label:'Quests', icon:'target', n:readyN}, ranks:{label:'Ranks', icon:'trophy'}, crews:{label:'Circles', icon:'hangout'}};
   const side = TT.order.filter(k => k === 'home' || !TT.hidden[k]), half = Math.ceil(side.length / 2);
-  const TABS = [...side.slice(0, half), 'hangout', ...side.slice(half)].map(k => k === 'hangout' ? {k, label:'Play'} : {k, ...TD[k]});
+  const TABS = [...side.slice(0, half), 'hangout', ...side.slice(half)].map(k => k === 'hangout' ? {k, label:'Session'} : {k, ...TD[k]});
 
   return html`<${Ctx.Provider} value=${ctx}>
     ${!state.onboarded ? html`<${Onboarding} onDone=${finishIntro}/>` : html`<div className="app" key=${nav.tab + (nav.crew || '')}>${nav.crew ? html`<${CrewPage} id=${nav.crew}/>` : html`<${Screen}/>`}</div>`}
