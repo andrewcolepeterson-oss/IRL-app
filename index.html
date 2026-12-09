@@ -712,7 +712,7 @@ function fixSettings(s){
   if(!look){ look = {...DEF_LOOK}; ch = true; }
   if(home && !home.order.includes('circles')){ const order=home.order.filter(k=>HOME_KEYS.includes(k)); order.splice(order.indexOf('start')+1,0,'circles'); home={...home,order};ch=true; }
   if(!home || HOME_KEYS.some(k => !home.order.includes(k))){ home = {order:[...(home ? home.order : []), ...HOME_KEYS].filter((k,i,a) => a.indexOf(k) === i && HOME_KEYS.includes(k)), hidden:home ? home.hidden : {...DEF_HOME.hidden}}; ch = true; }
-  if(!tabs || TAB_KEYS.some(k => !tabs.order.includes(k)) || tabs.order.some(k=>!TAB_KEYS.includes(k))){ tabs = {order:[...(tabs ? tabs.order : []), ...TAB_KEYS].filter((k,i,a) => a.indexOf(k) === i && TAB_KEYS.includes(k)), hidden:tabs ? tabs.hidden : {}}; ch = true; }
+  if(!tabs || TAB_KEYS.some(k => !tabs.order.includes(k)) || tabs.order.some(k=>!TAB_KEYS.includes(k))){ tabs = {order:[...TAB_KEYS], hidden:{}}; ch = true; }
   return ch ? {...s, settings:{...st, look, home, tabs}} : s;
 }
 function seed(){
