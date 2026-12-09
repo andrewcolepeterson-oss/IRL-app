@@ -427,6 +427,34 @@ h1 em{font-style:normal}.card{box-shadow:none}
 .irl-duration input{width:94px;text-align:center;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg)}
 .irl-note{font-size:13px;color:var(--muted);line-height:1.5}
 .irl-circles button{width:100%;text-align:left}
+/* IRL intermediate redesign: structural layout, not a recolor */
+:root[data-look="light"]{--bg:#F5F5F1;--surface:#fff;--surface-2:#EDEFEA;--surface-3:#DDE3DA;--line:#DEE2DC;--fg:#24332C;--muted:#657169}
+:root:not([data-look="light"]){--bg:#19211E;--surface:#242F29;--surface-2:#303D34;--surface-3:#3B4A40;--line:#3C4941;--fg:#F1F3EF;--muted:#AAB7AE}
+.app{max-width:520px}.screen{padding-bottom:calc(122px + env(safe-area-inset-bottom,0px))}
+.irl-home{gap:var(--gap)}.irl-top{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+.irl-wordmark{font-size:34px;letter-spacing:-.085em}.irl-wordmark span{color:var(--accent)}
+.irl-intro{display:flex;flex-direction:column;gap:8px}.irl-intro h1{font-size:clamp(29px,7vw,38px);line-height:1.08;margin:0}
+.irl-overview{background:var(--accent);color:var(--on-accent);border-radius:var(--r-lg);padding:var(--pad);display:flex;flex-direction:column;gap:11px}
+.irl-overview-kicker{font-size:11px;letter-spacing:.12em;font-weight:650}.irl-overview-link{display:flex;align-items:center;gap:4px;font-size:12px;opacity:.92}
+.irl-overview-time{font-size:clamp(35px,10vw,48px);font-weight:700;letter-spacing:-.06em;line-height:1;font-variant-numeric:tabular-nums}.irl-overview-time small{font-size:.53em;font-weight:500}
+.irl-overview p,.irl-overview .between{font-size:13px}.irl-progress{height:7px;background:color-mix(in srgb,var(--on-accent) 26%,transparent);border-radius:999px;overflow:hidden}.irl-progress i{display:block;height:100%;border-radius:inherit;background:var(--on-accent)}
+.irl-overview-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--on-accent) 22%,transparent)}.irl-overview-stats div{display:grid;gap:3px}.irl-overview-stats b{font-size:20px}.irl-overview-stats small{font-size:11px}
+.irl-main-action{display:flex;align-items:center;gap:13px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);width:100%}.irl-action-icon{width:43px;height:43px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-hi)}.irl-main-action b,.irl-main-action small{display:block}.irl-main-action small{color:var(--muted);font-size:12px;margin-top:3px}
+.irl-section{display:flex;flex-direction:column;gap:12px}.irl-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.irl-section-head h2{font-size:20px}.irl-section-head .link{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.irl-circle-strip{display:flex;gap:9px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}.irl-circle-tile{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:111px;max-width:145px;flex:0 0 auto;padding:12px;background:var(--surface-2);border-radius:var(--r-md)}.irl-circle-tile b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.irl-circle-tile small{color:var(--muted);font-size:11px}
+.irl-add-circle{border:1px dashed var(--line);background:transparent}.irl-circle-add-icon{width:44px;height:44px;display:grid;place-items:center;background:var(--surface-2);color:var(--accent-hi);border-radius:50%}
+.irl-friends-strip{display:flex;gap:14px;overflow-x:auto;padding:4px 0}.irl-friends-strip button{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:47px;font-size:11px;color:var(--muted)}.irl-friends-strip .irl-circle-add-icon{height:35px;width:35px}
+.irl-feed{display:flex;flex-direction:column}.irl-feed-row{display:flex;align-items:center;gap:11px;padding:13px 0;border-bottom:1px solid var(--line)}.irl-feed-row:last-child{border-bottom:0}.irl-feed-row b{font-size:14px}.irl-feed-row p{font-size:13px;line-height:1.3}.irl-feed-row small{font-size:11px;color:var(--muted)}.irl-feed-xp{font-size:12px;color:var(--accent-hi);white-space:nowrap;font-weight:600}
+.irl-empty{padding:20px;border:1px dashed var(--line);border-radius:var(--r-md);color:var(--muted);text-align:center;display:grid;justify-items:center;gap:9px;font-size:13px}
+.irl-customize{text-align:center;padding:8px}.irl-social-links{display:grid;grid-template-columns:1fr 1fr;gap:8px}.irl-shortcut{display:flex;align-items:center;gap:7px;background:var(--surface-2);border-radius:var(--r-sm);padding:13px 10px;font-weight:600;font-size:13px}.irl-shortcut span{flex:1}
+.irl-profile-header{display:flex;gap:14px;align-items:center}.irl-profile-header h1{font-size:26px;line-height:1.15;margin:0}.irl-profile-stats{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface-2);border-radius:var(--r-md);padding:17px 9px;text-align:center}.irl-profile-stats div{display:grid;gap:4px;border-right:1px solid var(--line)}.irl-profile-stats div:last-child{border:0}.irl-profile-stats b{font-size:24px;font-weight:650;letter-spacing:-.04em}.irl-profile-stats span{color:var(--muted);font-size:12px}
+.irl-map-preview{min-height:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;padding:26px;background:var(--surface-2);border-radius:var(--r-lg);text-align:center}.irl-map-preview svg{color:var(--accent-hi)}.irl-map-preview p{font-size:14px;color:var(--muted);max-width:30ch}
+.irl-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,552px);z-index:30;display:grid;align-items:end;gap:4px;background:var(--surface);border-top:1px solid var(--line);padding:7px 9px calc(7px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 18px #00000008;border-radius:20px 20px 0 0}
+.irl-nav-item{min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted);font-size:11px;font-weight:550;text-align:center;min-width:0}.irl-nav-icon{width:43px;height:32px;display:grid;place-items:center;border-radius:12px}.irl-nav-item[aria-current="page"]{color:var(--accent-hi);font-weight:700}.irl-nav-item[aria-current="page"] .irl-nav-icon{background:var(--accent-soft)}
+.irl-nav-session .irl-nav-icon,.irl-nav-session[aria-current="page"] .irl-nav-icon{width:43px;height:43px;border-radius:50%;background:var(--accent);color:var(--on-accent)}
+:root[data-labels="off"] .irl-nav-item>span:last-child{display:none}.livebar{bottom:calc(87px + env(safe-area-inset-bottom,0px))}
+.irl-dial{max-width:255px}.irl-home .card.hero{background-image:none}
+@media(max-width:375px){.irl-nav{gap:0;padding-left:3px;padding-right:3px}.irl-nav-item{font-size:10px}.irl-nav-icon{width:36px}.irl-shortcut{font-size:12px}}
 </style>
 
 <div id="root"></div>
@@ -676,14 +704,15 @@ const inCrewFeed = (g, p) => p.group === g.id || (!p.group && (p.who === 'me' ||
    6. Seed data, rollover, persistence
    ============================================================ */
 const DEF_LOOK = {theme:'light', accent:'#486653', density:'roomy', type:'clean', corners:'round', motion:true, stats:true, labels:true};
-const HOME_KEYS = ['status','start','quests','feed','season'];
-const TAB_KEYS = ['home','quests','ranks','crews'];
-const DEF_HOME = {order:['status','start','feed','quests','season'], hidden:{season:true,quests:true}};
+const HOME_KEYS = ['status','start','circles','feed','quests','season'];
+const TAB_KEYS = ['home','map','crews','profile'];
+const DEF_HOME = {order:['status','start','circles','feed','quests','season'], hidden:{season:true,quests:true}};
 function fixSettings(s){
   const st = s.settings; let ch = false, look = st.look, home = st.home, tabs = st.tabs;
   if(!look){ look = {...DEF_LOOK}; ch = true; }
+  if(home && !home.order.includes('circles')){ const order=home.order.filter(k=>HOME_KEYS.includes(k)); order.splice(order.indexOf('start')+1,0,'circles'); home={...home,order};ch=true; }
   if(!home || HOME_KEYS.some(k => !home.order.includes(k))){ home = {order:[...(home ? home.order : []), ...HOME_KEYS].filter((k,i,a) => a.indexOf(k) === i && HOME_KEYS.includes(k)), hidden:home ? home.hidden : {...DEF_HOME.hidden}}; ch = true; }
-  if(!tabs || TAB_KEYS.some(k => !tabs.order.includes(k))){ tabs = {order:[...(tabs ? tabs.order : []), ...TAB_KEYS].filter((k,i,a) => a.indexOf(k) === i && TAB_KEYS.includes(k)), hidden:tabs ? tabs.hidden : {}}; ch = true; }
+  if(!tabs || TAB_KEYS.some(k => !tabs.order.includes(k)) || tabs.order.some(k=>!TAB_KEYS.includes(k))){ tabs = {order:[...(tabs ? tabs.order : []), ...TAB_KEYS].filter((k,i,a) => a.indexOf(k) === i && TAB_KEYS.includes(k)), hidden:tabs ? tabs.hidden : {}}; ch = true; }
   return ch ? {...s, settings:{...st, look, home, tabs}} : s;
 }
 function seed(){
@@ -754,6 +783,9 @@ const elapsedOf = (ss, now) => Math.min(ss.mins * 60, Math.max(0, (now - ss.star
    7. UI primitives
    ============================================================ */
 const ICONS = {
+  map:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.5"/>',
+  user:'<circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2z"/>',
+  arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   hangout:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.3 2.9-5.5 6.5-5.5s6.5 2.2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.8c1.8.7 3 2.3 3 5.2"/>',
   trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
@@ -844,42 +876,11 @@ const useApp = () => React.useContext(Ctx);
 function Head({eyebrow, title, sub, right}){
   return html`<div className="head"><div className="grow"><p className="eyebrow">${eyebrow}</p><h1>${title}</h1>${sub && html`<p className="sub">${sub}</p>`}</div>${right === undefined ? html`<${MeBtn}/>` : right}</div>`;
 }
-function Navigation({tabs, current, live, go}){
-  const [open, setOpen] = useState(false);
-  const mobileRef = useRef(null), toggleRef = useRef(null);
-  const choose = tab => { setOpen(false); go(tab); };
-  useEffect(() => { setOpen(false); }, [current]);
-  useEffect(() => {
-    if(!open) return;
-    const dismiss = e => {
-      if(e.type === 'keydown'){
-        if(e.key !== 'Escape') return;
-        setOpen(false); toggleRef.current?.focus();
-      }else if(!mobileRef.current?.contains(e.target)) setOpen(false);
-    };
-    const desktop = matchMedia('(min-width:768px)');
-    const resized = () => { if(desktop.matches) setOpen(false); };
-    document.addEventListener('pointerdown', dismiss);
-    document.addEventListener('keydown', dismiss);
-    desktop.addEventListener('change', resized);
-    return () => {
-      document.removeEventListener('pointerdown', dismiss);
-      document.removeEventListener('keydown', dismiss);
-      desktop.removeEventListener('change', resized);
-    };
-  }, [open]);
-  return html`<${React.Fragment}>
-    <nav className="tabbar desktop-nav" aria-label="Main" style=${{gridTemplateColumns:tabs.map(t => t.k === 'hangout' ? '1.2fr' : '1fr').join(' ')}}>${tabs.map(t => t.k === 'hangout'
-      ? html`<div key=${t.k} className="play"><button className=${'play-btn' + (live ? ' live' : '')} aria-label="Start a hangout" aria-current=${current === 'hangout' ? 'page' : undefined} onClick=${() => go('hangout')}><${Icon} name="phoneoff" size=${28}/></button></div>`
-      : html`<button key=${t.k} className="tab" aria-current=${current === t.k ? 'page' : undefined} onClick=${() => go(t.k)}><${Icon} name=${t.icon} size=${23}/><span>${t.label}</span>${t.n > 0 && html`<i>${t.n}</i>`}</button>`)}</nav>
-    <nav className="mobile-nav" aria-label="Main" ref=${mobileRef} onBlur=${e => { if(!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
-      <button className="mobile-nav-toggle" ref=${toggleRef} aria-expanded=${open} aria-controls="mobile-navigation" onClick=${() => setOpen(v => !v)}><${Icon} name=${open ? 'x' : 'menu'}/><span>Menu</span></button>
-      <div className="mobile-nav-links" id="mobile-navigation" hidden=${!open}>
-        ${tabs.filter(t => t.k !== 'hangout').map(t => html`<button key=${t.k} aria-current=${current === t.k ? 'page' : undefined} onClick=${() => { choose(t.k); toggleRef.current?.focus(); }}><${Icon} name=${t.icon}/><span>${t.label}</span>${t.n > 0 && html`<span className="pill">${t.n}</span>`}</button>`)}
-      </div>
-      <button className=${'mobile-nav-play' + (live ? ' live' : '')} aria-current=${current === 'hangout' ? 'page' : undefined} onClick=${() => choose('hangout')}><${Icon} name="phoneoff"/><span>${live ? 'Resume' : 'Session'}</span></button>
-    </nav>
-  <//>`;
+function Navigation({tabs,current,live,go}){
+  const active=current==="settings"?"profile":["ranks","quests"].includes(current)?"crews":current;
+  return html`<nav className="irl-nav" aria-label="Main navigation" style=${{gridTemplateColumns:tabs.map(()=>"1fr").join(" ")}}>
+    ${tabs.map(t=>html`<button key=${t.k} className=${"irl-nav-item"+(t.k==="hangout"?" irl-nav-session":"")} aria-label=${t.label} aria-current=${active===t.k?"page":undefined} onClick=${()=>go(t.k)}><span className="irl-nav-icon"><${Icon} name=${t.k==="hangout"?(live?"clock":"plus"):t.icon} size=${23}/></span><span>${t.k==="hangout"&&live?"Resume":t.label}</span></button>`)}
+  </nav>`;
 }
 function MeBtn(){
   const {state, openProfile} = useApp();
@@ -1012,53 +1013,28 @@ function SeasonCard({compact}){
 }
 
 function Home(){
-  const {state, go, openCustomize, liveFeed, feedStatus, refreshFeed} = useApp();
-  const [filter, setFilter] = useState('all'), [more, setMore] = useState(false);
-  const me = state.me, lp = lvlProg(me.total), ql = questList(state);
-  const rank = board(state, 'week').find(r => r.isMe).rank;
-  const ready = allQuests(ql).filter(q => q.ready);
-  const L = state.settings.look, H = state.settings.home;
-  const done = ql.daily.filter(q => q.claimed).length;
-  const pri = q => q.ready ? 0 : q.claimed ? 2 : 1;
-  const today = [...ql.daily].sort((a,b) => pri(a) - pri(b)).slice(0, 3);
-  const h = new Date().getHours(), greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  const crew = state.groups.find(g => g.id === filter);
-  const feedAll = liveFeed.filter(p => (p.who === 'me' || state.friends.some(f => f.id === p.who && f.status === 'friend')) && (!crew || inCrewFeed(crew, p)));
-  const feed = feedAll.slice(0, more ? 50 : 3);
-  const ss = state.session, live = ss && (ss.phase === 'active' || ss.phase === 'lobby');
-  const weekMin = state.wk.mins, goal = state.settings.goalMin;
-  const S = {
-    status:() => html`<div className="card stack" style=${{gap:16}}>
-      <div className="between"><span className="eyebrow">Your week in real life</span><button className="link" onClick=${()=>go("profile")}>View stats</button></div>
-      <div className="irl-week">${Math.floor(weekMin/60)}h ${weekMin%60}m</div>
-      <${WeekBars} week=${me.week}/>
-      ${L.stats && html`<div className="hero-stats"><div className="hs"><b>${num(me.weekXP)}</b><span>XP this week</span></div><div className="hs"><b>${state.wk.sessions}</b><span>Sessions</span></div><div className="hs"><b>${liveStreak(me)}</b><span>Day streak</span></div></div>`}
-      <div className="between"><span className="muted">Weekly goal</span><b>${Math.min(100,Math.round(weekMin/Math.max(1,goal)*100))}%</b></div>
-      <div className="xpbar"><i style=${{width:Math.min(100,Math.round(weekMin/Math.max(1,goal)*100))+"%"}}></i></div>
-    </div>`,
-    start:() => html`<button className="cta violet" onClick=${() => go('hangout')}><${Icon} name="phoneoff" size=${22}/>${live ? 'Back to your session' : 'Start a session'}</button>`,
-    quests:() => html`<${Section} title="Today" right=${html`<button className="link" onClick=${() => go('quests')}>${done}/${ql.daily.length} done</button>`}>
-      ${ready.length > 0 && html`<button className="banner" onClick=${() => go('quests')}><span className="dot"></span><div className="grow"><b>${ready.length} ${ready.length === 1 ? 'quest' : 'quests'} ready</b><p className="muted" style=${{fontSize:13}}>${ready.reduce((a,q) => a + q.xp, 0)} XP to claim</p></div><${Icon} name="chevron" size=${18}/></button>`}
-      <div className="card tight">${today.map(q => html`<${QuestRow} key=${q.key} q=${q} compact=${true}/>`)}</div>
-    <//>`,
-    season:() => html`<${SeasonCard} compact=${true}/>`,
-    feed:() => html`<${Section} title="Recent activity">
-      <${FeedSharing}/>
-      <p className="muted" style=${{fontSize:12.5}}>Completed sessions · You and friends who share</p>
-      ${feedStatus === 'error' && html`<div className="card empty"><p>Could not refresh activity.</p><button className="btn-sm" onClick=${refreshFeed}>Retry</button></div>`}
-      ${state.groups.length > 0 && html`<div className="scroll-x"><button className="chip" aria-pressed=${filter === 'all'} onClick=${() => setFilter('all')}>Everyone</button>${state.groups.map(g => html`<button key=${g.id} className="chip" aria-pressed=${filter === g.id} onClick=${() => setFilter(g.id)}>${g.name}</button>`)}</div>`}
-      ${feed.length === 0 ? html`<div className="card empty"><p>${feedStatus === 'loading' ? 'Loading activity…' : feedStatus === 'error' ? 'Activity unavailable.' : 'No shared sessions yet. Complete a session to get started.'}</p></div>` : html`<div className="stack">${feed.map(p => html`<${Post} key=${p.id} p=${p}/>`)}</div>`}
-      ${feedAll.length > 3 && html`<button className="btn btn-ghost" onClick=${() => setMore(!more)}>${more ? 'Show less' : 'Show more'}</button>`}
-    <//>`
+  const {state,go,setNav,openCustomize,openCrew,setSheet,liveFeed,feedStatus,refreshFeed,openFriend}=useApp();
+  const [more,setMore]=useState(false);
+  const me=state.me,H=state.settings.home,L=state.settings.look;
+  const week=state.wk.mins, goal=Math.max(1,state.settings.goalMin), progress=Math.min(100,Math.round(week/goal*100));
+  const live=state.session&&["active","lobby","done"].includes(state.session.phase);
+  const friends=state.friends.filter(f=>f.status==="friend");
+  const feed=liveFeed.filter(p=>p.who==="me"||friends.some(f=>f.id===p.who));
+  const ql=questList(state);
+  const S={
+    status:()=>html`<div className="irl-overview"><div className="between"><span className="irl-overview-kicker">THIS WEEK</span><button className="irl-overview-link" onClick=${()=>go("profile")}>Your stats <${Icon} name="chevron" size=${14}/></button></div><div className="irl-overview-time">${Math.floor(week/60)}<small>h</small> ${week%60}<small>m</small></div><p>Time spent offline</p><div className="irl-progress"><i style=${{width:progress+"%"}}></i></div><div className="between"><span>${progress}% of weekly goal</span><span>${Math.floor(goal/60)}h ${goal%60?goal%60+"m":""}</span></div>${L.stats&&html`<div className="irl-overview-stats"><div><b>${num(me.weekXP)}</b><small>Weekly XP</small></div><div><b>${state.wk.sessions}</b><small>Sessions</small></div><div><b>${liveStreak(me)}</b><small>Day streak</small></div></div>`}</div>`,
+    start:()=>html`<button className="irl-main-action" onClick=${()=>go("hangout")}><span className="irl-action-icon"><${Icon} name="clock" size=${23}/></span><span className="grow"><b>${live?"Return to your session":"Start a session"}</b><small>Solo or with friends</small></span><${Icon} name="arrow" size=${22}/></button>`,
+    circles:()=>html`<section className="irl-section"><div className="irl-section-head"><h2>Your circles</h2><button className="link" onClick=${()=>go("crews")}>See all <${Icon} name="chevron" size=${15}/></button></div><div className="irl-circle-strip">${state.groups.slice(0,6).map(g=>html`<button className="irl-circle-tile" key=${g.id} onClick=${()=>openCrew(g.id)}><${CrewMark} g=${g} size=${44}/><b>${g.name}</b><small>Saved circle</small></button>`)}<button className="irl-circle-tile irl-add-circle" onClick=${()=>setSheet({type:"crew"})}><span className="irl-circle-add-icon"><${Icon} name="plus" size=${23}/></span><b>New circle</b><small>Create</small></button></div>${!state.groups.length&&html`<p className="irl-note">Keep your usual friends together. Circles are saved on this device for now.</p>`}<div className="irl-friends-strip">${friends.slice(0,5).map(f=>html`<button key=${f.id} onClick=${()=>openFriend(f.id)}><${Avatar} name=${f.name} size=${35}/><span>${first(f.name)}</span></button>`)}<button onClick=${()=>go("crews")}><span className="irl-circle-add-icon"><${Icon} name="friends" size=${19}/></span><span>Friends</span></button></div></section>`,
+    feed:()=>html`<section className="irl-section"><div className="irl-section-head"><h2>Life lately</h2><button className="link" onClick=${()=>setNav({tab:"settings",crew:null,page:"alerts"})}>Sharing <${Icon} name="settings" size=${15}/></button></div><p className="irl-note">Completed sessions from you and friends who choose to share.</p>${feedStatus==="error"?html`<div className="irl-empty"><p>Activity unavailable.</p><button className="btn-sm" onClick=${refreshFeed}>Retry</button></div>`:!feed.length?html`<div className="irl-empty">${feedStatus==="loading"?"Loading activity…":"No shared activity yet."}</div>`:html`<div className="irl-feed">${feed.slice(0,more?30:4).map(p=>{const mine=p.who==="me",f=friends.find(x=>x.id===p.who);return html`<div key=${p.id} className="irl-feed-row"><button aria-label=${mine?"Your profile":"Open friend profile"} onClick=${()=>mine?go("profile"):openFriend(f.id)}><${Avatar} name=${mine?me.name:f.name} photo=${mine?me.photo:null} size=${42} me=${mine}/></button><div className="grow"><b>${mine?"You":f.name}</b><p>${p.title}</p><small>${ago(p.ts)}</small></div><span className="irl-feed-xp">+${p.xp} XP</span></div>`;})}</div>`}${feed.length>4&&html`<button className="btn btn-ghost" onClick=${()=>setMore(!more)}>${more?"Show less":"See more activity"}</button>`}</section>`,
+    quests:()=>html`<section className="irl-section"><div className="irl-section-head"><h2>Challenges</h2><button className="link" onClick=${()=>go("quests")}>See all</button></div><div className="card tight">${ql.daily.slice(0,3).map(q=>html`<${QuestRow} key=${q.key} q=${q} compact=${true}/>` )}</div></section>`,
+    season:()=>html`<${SeasonCard} compact=${true}/>`
   };
-  return html`<div className="screen">
-    <div className="between"><span className="irl-wordmark" aria-label="IRL">irl.</span><${MeBtn}/></div>
-    <div><p className="eyebrow">${greet}, ${first(me.name)}</p><h1 className="h1-sm">Life happens <em>offline.</em></h1></div>
-    ${H.order.filter(k => !H.hidden[k] && S[k]).map(k => html`<div key=${k}>${S[k]()}${k==="start"&&html`<div className="sec" style=${{marginTop:20}}><div className="sec-h"><h2>Your circles</h2><button className="link" onClick=${()=>go("crews")}>View all</button></div><button className="card between" onClick=${()=>go("crews")}><div className="grow"><b>${state.groups.length?state.groups.length+" saved circle"+(state.groups.length===1?"":"s"):"Make time together"}</b><p className="muted">${state.groups.length?"Saved on this device":"Invite accepted friends to a hangout"}</p></div><${Icon} name="chevron" size=${18}/></button></div>`}</div>`)}
-    <button className="link" style=${{textAlign:'center', padding:8}} onClick=${openCustomize}>Customize this screen</button>
-  </div>`;
+  return html`<main className="screen irl-home"><header className="irl-top"><span className="irl-wordmark">irl<span>.</span></span><button className="iconbtn" aria-label="Settings" onClick=${()=>go("settings")}><${Icon} name="settings" size=${21}/></button></header><div className="irl-intro"><p className="irl-note">${new Intl.DateTimeFormat(undefined,{weekday:"long",month:"long",day:"numeric"}).format(new Date())}</p><h1>Make time for life.</h1><p className="irl-note">Hey ${first(me.name)}. What are you up to today?</p></div>${H.order.filter(k=>!H.hidden[k]&&S[k]).map(k=>html`<${React.Fragment} key=${k}>${S[k]()}<//>`)}<button className="link irl-customize" onClick=${openCustomize}>Customize home</button></main>`;
 }
-
+function ActivityMap(){
+  const {go}=useApp();
+  return html`<main className="screen"><${Head} eyebrow="Explore" title="Activity map" sub="A place to discover what friends choose to share."/><div className="irl-map-preview"><${Icon} name="map" size=${50}/><h2>Coming in a future update</h2><p>Location sharing is not enabled. IRL will use optional, approximate activity areas shared only with selected friends, not continuous tracking.</p></div><button className="btn btn-ghost" onClick=${()=>go("crews")}>Find your friends</button></main>`;
+}
 /* ============================================================
    11. Hangout (sessions)
    ============================================================ */
@@ -1118,12 +1094,12 @@ function Idle(){
   const selected=sel.filter(id=>friends.some(f=>f.id===id));
   const toggle=id=>{if(selected.includes(id))setSel(selected.filter(x=>x!==id));else if(selected.length<7)setSel([...selected,id]);else toast('Choose up to seven friends');};
   return html`<div className="screen">
-    <${Head} eyebrow="Hangout" title=${html`Phones down. <em>Together.</em>`} sub="Finish the timer to earn XP. Phone-use detection is not available on the web yet."/>
+    <${Head} eyebrow="Take a break" title="Make time" sub="Choose how long you want to spend offline."/>
     <${GroupPanel}/>
     <div className="stack" style=${{gap:18}}>
       <${DurationDial} mins=${mins} setMins=${setMins}/>
       <div><span className="label">Invite friends (optional)</span><div className="chips">${friends.map(f=>html`<button key=${f.id} className="chip" aria-pressed=${selected.includes(f.id)} onClick=${()=>toggle(f.id)}>${first(f.name)}</button>`)}</div>${!friends.length&&html`<p className="muted">Add and accept a friend to start a group session.</p>`}</div>
-      <div className="card between"><span className="muted">XP per completed session</span><span className="xp-num num">${mins+10}</span></div>
+      <div className="between"><span className="muted">Completion reward</span><b>${mins+10} XP</b></div><p className="irl-note">Timer only — native app blocking is not available yet.</p>
       <button className="cta violet" disabled=${groupBusy||(!IRL_CUSTOM_DURATION_READY&&!DURATIONS.includes(mins))} onClick=${()=>createLobby(mins,selected)}>${selected.length?'Open group lobby':'Prepare solo session'}</button>
     </div>
   </div>`;
@@ -1209,7 +1185,7 @@ function Ranks(){
    13. Crews and friends
    ============================================================ */
 function Crews(){
-  const {state, openCrew, setSheet, addFriend, respondFriend, openFriend, inviteFriend, toast} = useApp();
+  const {state, go, openCrew, setSheet, addFriend, respondFriend, openFriend, inviteFriend, toast} = useApp();
   const [mode, setMode] = useState('crews'), [handle, setHandle] = useState('');
   const league = crewLeague(state, 'week');
   const suggestions = [];
@@ -1220,7 +1196,7 @@ function Crews(){
     if(await addFriend(h)) setHandle('');
   };
   return html`<div className="screen">
-    <${Head} eyebrow="Social" title="Circles"/>
+    <${Head} eyebrow="Together" title="Your circles" sub="Spend time with the people who matter."/><div className="irl-social-links"><button className="irl-shortcut" onClick=${()=>go("ranks")}><${Icon} name="trophy" size=${21}/><span>Rankings</span><${Icon} name="chevron" size=${15}/></button><button className="irl-shortcut" onClick=${()=>go("quests")}><${Icon} name="target" size=${21}/><span>Challenges</span><${Icon} name="chevron" size=${15}/></button></div>
     <${Seg} items=${[{k:'crews',label:'Circles'},{k:'friends',label:'Friends'}]} value=${mode} onChange=${setMode}/>
     ${mode === 'crews' ? html`<div className="sec">
         ${state.groups.length === 0 && html`<div className="card empty"><p>Circles are saved on this device in this preview. Shared membership and private albums are not enabled yet.</p></div>`}
@@ -1228,7 +1204,7 @@ function Crews(){
           return html`<button key=${g.id} className="card stack" style=${{gap:14}} onClick=${() => openCrew(g.id)}>
             <div className="between"><${CrewMark} g=${g} size=${56}/><div className="grow"><p className="hero-name ellip" style=${{fontSize:26}}>${g.name}</p><p className="muted" style=${{fontSize:13}}>${mem.length + 1} members · League #${r.rank}</p></div><${Icon} name="chevron" size=${18}/></div>
             <div className="between"><div className="avatars"><${Avatar} name=${state.me.name} photo=${state.me.photo} size=${32} me=${true}/>${mem.slice(0,4).map(m => html`<${Avatar} key=${m.id} name=${m.name} size=${32}/>`)}</div><span className="xp-num num">${num(r.xp)} <small style=${{fontSize:14, color:'var(--muted)'}}>XP this week</small></span></div></button>`; })}
-        <button className="cta violet" onClick=${() => setSheet({type:'crew'})}><${Icon} name="plus" size=${20}/>Create a crew</button>
+        <button className="cta violet" onClick=${() => setSheet({type:'crew'})}><${Icon} name="plus" size=${20}/>Create a circle</button>
       </div>` : html`<div className="sec">
         <div><label className="label" htmlFor="add-handle">Add a friend by username</label>
           <div className="composer"><input id="add-handle" className="field" placeholder="@username" autoCapitalize="none" autoComplete="off" value=${handle} onChange=${e => setHandle(e.target.value)} onKeyDown=${e => e.key === 'Enter' && submit()}/><button className="btn-sm solid" style=${{height:52, borderRadius:16, padding:'0 20px'}} onClick=${submit}>Add</button></div></div>
@@ -1334,17 +1310,9 @@ function Profile(){
   const achs = [...ACH].sort((a,b) => (me.unlocked[b.id] ? 1 : 0) - (me.unlocked[a.id] ? 1 : 0));
   return html`<div className="screen">
     <div className="between"><button className="iconbtn" aria-label="Back" onClick=${() => setNav({tab:'home', crew:null})}><${Icon} name="back" size=${20}/></button><button className="iconbtn" aria-label="Settings" onClick=${() => setNav({tab:'settings', crew:null})}><${Icon} name="settings" size=${20}/></button></div>
-    <div className="stack" style=${{alignItems:'center', gap:6}}>
-      <div style=${{position:'relative', width:128, height:128}}>
-        <svg width="128" height="128" viewBox="0 0 128 128" style=${{position:'absolute', inset:0}}><circle cx="64" cy="64" r="54" fill="none" stroke="var(--surface-3)" strokeWidth="5"/><circle cx="64" cy="64" r="54" fill="none" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round" strokeDasharray=${ring} strokeDashoffset=${ring * (1 - lp.pct)} transform="rotate(-90 64 64)"/></svg>
-        <div style=${{position:'absolute', inset:14}}><${Avatar} name=${me.name} photo=${me.photo} size=${100} me=${true}/></div>
-        <div className="lvl" style=${{position:'absolute', right:-8, bottom:-4, width:46, height:50}}><small style=${{fontSize:10}}>LV</small><b style=${{fontSize:26}}>${lp.l}</b></div>
-      </div>
-      <h1 style=${{fontSize:34, marginTop:10}}>${me.name}</h1>
-      <p className="muted">@${me.handle} · ${titleOf(lp.l)}</p>
-      <span className="pill"><${Icon} name="star" size=${14}/>${num(me.total)} XP · ${lp.toNext} to level ${lp.l + 1}</span>
-    </div>
-    <div className="stats"><div className="stat"><div className="v num">${me.weekXP}</div><div className="k">XP this week</div></div><div className="stat"><div className="v num">${me.sessions}</div><div className="k">Sessions</div></div><div className="stat"><div className="v num">${liveStreak(me)}</div><div className="k">Day streak</div></div></div>
+    <div className="irl-profile-header"><${Avatar} name=${me.name} photo=${me.photo} size=${76} me=${true}/><div className="grow"><h1>${me.name}</h1><p className="muted">@${me.handle}</p><span className="irl-note">Level ${lp.l} · ${titleOf(lp.l)}</span></div><button className="btn-sm" onClick=${()=>setNav({tab:"settings",crew:null,page:"account"})}>Edit</button></div>
+    <div className="irl-profile-stats"><div><b>${num(me.total)}</b><span>Total XP</span></div><div><b>${me.sessions}</b><span>Sessions</span></div><div><b>${liveStreak(me)}</b><span>Day streak</span></div></div>
+    <div className="irl-section"><div className="irl-section-head"><h2>Memories</h2></div><div className="irl-empty"><${Icon} name="image" size=${30}/><p>Your hangout photos will appear here once private photo sharing is available.</p></div></div>
     <${Section} title="Personal records"><div className="prs">${PRS.map(p => html`<div key=${p.k} className="pr">${isNew(p.k) && html`<span className="new">NEW</span>`}<div className="v num">${num(pr[p.k].v)}<small>${p.u}</small></div><div className="k">${p.label}</div></div>`)}</div><//>
     <${Section} title="Achievements" right=${html`<button className="link" onClick=${() => setAllA(!allA)}>${allA ? 'Show less' : Object.keys(me.unlocked).length + '/' + ACH.length + ' · show all'}</button>`}><div className="ach">${achs.slice(0, allA ? achs.length : 6).map(a => { const on = !!me.unlocked[a.id]; return html`<div key=${a.id} className=${on ? '' : 'off'}><div className="ic"><${Icon} name=${a.icon} size=${21}/></div><b>${a.title}</b><small>${a.desc}</small></div>`; })}</div><//>
     <${Section} title="This week" right=${html`<span className="muted num" style=${{fontSize:13}}>${weekMin} min</span>`}><div className="card"><${WeekBars} week=${me.week}/></div><//>
@@ -1370,8 +1338,8 @@ const LOOKS = [
   {k:'mint', name:'Mint', look:{theme:'light', accent:'#14B88A', type:'clean', corners:'soft'}},
   {k:'noir', name:'Noir', look:{theme:'dark', accent:'#F5F5F7', type:'clean', corners:'soft'}}
 ];
-const HOME_LABELS = {status:'Level card', start:'Start button', quests:'Today’s quests', season:'Season progress', feed:'Feed'};
-const TAB_LABELS = {home:'Home', quests:'Quests', ranks:'Ranks', crews:'Circles'};
+const HOME_LABELS = {status:'Weekly progress', start:'Start session', circles:'Your circles', quests:'Today’s quests', season:'Season progress', feed:'Friends activity'};
+const TAB_LABELS = {home:'Home', map:'Map', crews:'Circles', profile:'You'};
 const moveKey = (arr, k, d) => { const i = arr.indexOf(k), j = i + d; if(i < 0 || j < 0 || j >= arr.length) return arr; const a = [...arr]; [a[i], a[j]] = [a[j], a[i]]; return a; };
 const CORNER_PX = {sharp:[4,3], soft:[16,12], round:[24,18]};
 
@@ -1417,7 +1385,7 @@ function Customize(){
       <div className="card tight"><${SRow} label="Weekly stats on the level card"><${Toggle} on=${L.stats} label="Weekly stats" onChange=${v => setL({stats:v})}/><//></div>
     <//>
     <${Section} title="Tab bar">
-      <${Order} keys=${st.tabs.order} labels=${TAB_LABELS} hidden=${st.tabs.hidden} fixed=${{home:true}} onMove=${(k,d) => setG('tabs', {order:moveKey(st.tabs.order, k, d)})} onToggle=${(k,v) => setG('tabs', {hidden:{...st.tabs.hidden, [k]:!v}})}/>
+      <${Order} keys=${st.tabs.order} labels=${TAB_LABELS} hidden=${st.tabs.hidden} fixed=${{home:true,profile:true}} onMove=${(k,d) => setG('tabs', {order:moveKey(st.tabs.order, k, d)})} onToggle=${(k,v) => setG('tabs', {hidden:{...st.tabs.hidden, [k]:!v}})}/>
       <div className="card tight"><${SRow} label="Show tab labels"><${Toggle} on=${L.labels} label="Tab labels" onChange=${v => setL({labels:v})}/><//>
         <${SRow} label="Animations"><${Toggle} on=${L.motion} label="Animations" onChange=${v => setL({motion:v})}/><//></div>
     <//>
@@ -1717,12 +1685,12 @@ function App(){
   const ctx = {state, commit, nav, setNav, go, sheet, setSheet, pre, setPre, now, toast, claim, checkIn, postStatus, react, createLobby, startSession, cancelSession, endEarly, shareSession, groupList,groupAction,groupBusy,groupError,liveFeed,feedStatus,feedSharing,feedBusy,setFeedSharing,refreshFeed,
     addFriend, respondFriend, removeFriend, inviteFriend, resetAll, replayIntro, openCustomize, openFriend:id => setSheet({type:'friend', id}), openCrew:id => { setNav({tab:'crews', crew:id}); setSheet(null); }, openProfile:() => go('profile')};
 
-  const screens = {home:Home, quests:Quests, hangout:Hangout, ranks:Ranks, crews:Crews, profile:Profile, settings:Settings};
+  const screens = {home:Home, map:ActivityMap, quests:Quests, hangout:Hangout, ranks:Ranks, crews:Crews, profile:Profile, settings:Settings};
   const Screen = screens[nav.tab] || Home;
   const readyN = readyKeys(state).length, liveSess = state.session && state.session.phase === 'active';
   const el = liveSess ? elapsedOf(state.session, now) : 0;
-  const TT = state.settings.tabs, TD = {home:{label:'Home', icon:'home'}, quests:{label:'Quests', icon:'target', n:readyN}, ranks:{label:'Ranks', icon:'trophy'}, crews:{label:'Circles', icon:'hangout'}};
-  const side = TT.order.filter(k => k === 'home' || !TT.hidden[k]), half = Math.ceil(side.length / 2);
+  const TT = state.settings.tabs, TD = {home:{label:'Home',icon:'home'},map:{label:'Map',icon:'map'},crews:{label:'Circles',icon:'hangout'},profile:{label:'You',icon:'user'}};
+  const side = TT.order.filter(k => TD[k] && (k==='home'||k==='profile'||!TT.hidden[k])), half = Math.ceil(side.length / 2);
   const TABS = [...side.slice(0, half), 'hangout', ...side.slice(half)].map(k => k === 'hangout' ? {k, label:'Session'} : {k, ...TD[k]});
 
   return html`<${Ctx.Provider} value=${ctx}>
